@@ -1,0 +1,61 @@
+	Iozone: Performance Test of File I/O
+	        Version $Revision: 3.511 $
+		Compiled for 64 bit mode.
+		Build: linux-AMD64 
+
+	Contributors:William Norcott, Don Capps, Isom Crawford, Kirby Collins
+	             Al Slater, Scott Rhine, Mike Wisner, Ken Goss
+	             Steve Landherr, Brad Smith, Mark Kelly, Dr. Alain CYR,
+	             Randy Dunlap, Mark Montague, Dan Million, Gavin Brebner,
+	             Jean-Marc Zucconi, Jeff Blomberg, Benny Halevy, Dave Boone,
+	             Erik Habbinga, Kris Strecker, Walter Wong, Joshua Root,
+	             Fabrice Bacchella, Zhenghua Xue, Qin Li, Darren Sawyer,
+	             Vangel Bojaxhi, Ben England, Vikentsi Lapa,
+	             Alexey Skidanov, Sudhir Kumar.
+
+	Run began: Wed Nov 25 21:23:11 2026
+
+	File size set to 262144 kB
+	Record Size 4 kB
+	Record Size 64 kB
+	Record Size 1024 kB
+	O_DIRECT feature enabled
+	Excel chart generation enabled
+	Command line used: iozone -i 0 -i 1 -i 2 -s 262144k -r 4k -r 64k -r 1024k -I -R -f /mnt/iozone/fat32/iozone.tmp
+	Output is in kBytes/sec
+	Time Resolution = 0.000001 seconds.
+	Processor cache size set to 1024 kBytes.
+	Processor cache line size set to 32 bytes.
+	File stride size set to 17 * record size.
+                                                                    random    random      bkwd     record     stride                                        
+              kB  reclen    write    rewrite      read    reread      read     write      read    rewrite       read    fwrite  frewrite     fread   freread
+          262144       4     13908     17543     18855     15238      7456     15063                                                                
+          262144      64     57897     82177    102492    109593     83653     69969                                                                
+          262144    1024     92854     88574    586091    713575    687078    111301                                                                
+
+iozone test complete.
+Excel output is below:
+
+"Writer report"
+        "4"  "64"  "1024"
+"262144"   13908  57897  92854 
+
+"Re-writer report"
+        "4"  "64"  "1024"
+"262144"   17543  82177  88574 
+
+"Reader report"
+        "4"  "64"  "1024"
+"262144"   18855  102492  586091 
+
+"Re-Reader report"
+        "4"  "64"  "1024"
+"262144"   15238  109593  713575 
+
+"Random read report"
+        "4"  "64"  "1024"
+"262144"   7456  83653  687078 
+
+"Random write report"
+        "4"  "64"  "1024"
+"262144"   15063  69969  111301 

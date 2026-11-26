@@ -1,0 +1,37 @@
+sistema_de_arquivos,operacao,registro_kb,rodadas,media_kbps,desvio_kbps
+ext4,Escrita,4,3,14192,2346
+ext4,Escrita,64,3,71870,3795
+ext4,Escrita,1024,3,94150,10822
+ext4,Reescrita,4,3,10150,1742
+ext4,Reescrita,64,3,77192,1915
+ext4,Reescrita,1024,3,110532,11805
+ext4,Leitura,4,3,15748,2251
+ext4,Leitura,64,3,93198,5402
+ext4,Leitura,1024,3,643413,99217
+ext4,Releitura,4,3,16131,3830
+ext4,Releitura,64,3,89588,4927
+ext4,Releitura,1024,3,629469,84244
+ext4,Leitura aleatória,4,3,5996,139
+ext4,Leitura aleatória,64,3,79487,684
+ext4,Leitura aleatória,1024,3,496978,22726
+ext4,Escrita aleatória,4,3,11351,1339
+ext4,Escrita aleatória,64,3,71450,4962
+ext4,Escrita aleatória,1024,3,101738,3172
+fat32,Escrita,4,3,12263,1584
+fat32,Escrita,64,3,64194,6795
+fat32,Escrita,1024,3,99985,18324
+fat32,Reescrita,4,3,14300,4703
+fat32,Reescrita,64,3,82456,8743
+fat32,Reescrita,1024,3,96201,6939
+fat32,Leitura,4,3,17107,1596
+fat32,Leitura,64,3,92794,8425
+fat32,Leitura,1024,3,615688,47936
+fat32,Releitura,4,3,16269,5309
+fat32,Releitura,64,3,120683,14482
+fat32,Releitura,1024,3,648795,57554
+fat32,Leitura aleatória,4,3,7075,366
+fat32,Leitura aleatória,64,3,83915,2763
+fat32,Leitura aleatória,1024,3,554980,115775
+fat32,Escrita aleatória,4,3,12670,2770
+fat32,Escrita aleatória,64,3,74036,3548
+fat32,Escrita aleatória,1024,3,102777,7592
