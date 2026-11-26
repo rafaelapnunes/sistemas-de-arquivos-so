@@ -1,0 +1,155 @@
+"""Execução do IOzone e gravação protegida das saídas brutas.
+
+Cada rodada vira um arquivo novo em ``results/raw/<fs>/run-NNN.txt``. Nenhum
+arquivo existente é sobrescrito, e uma saída só recebe esse nome depois de
+passar por ``validate_output``; se falhar, é guardada como
+``run-NNN.invalid.txt`` para diagnóstico e fica fora da análise.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from iozone_bench.parser import InvalidOutputError, validate_output
+from iozone_bench.plan import BenchmarkPlan, FileSystemProfile
+
+RUN_GLOB = "run-[0-9][0-9][0-9].txt"
+
+
+@dataclass(frozen=True)
+class RunResult:
+    """Resultado de uma rodada válida.
+
+    Attributes:
+        output_path: Arquivo onde a saída bruta foi gravada.
+        elapsed_s: Duração da rodada em segundos (relógio de parede).
+    """
+
+    output_path: Path
+    elapsed_s: float
+
+
+def build_command(iozone: str, plan: BenchmarkPlan, test_file: Path) -> list[str]:
+    """Monta a linha de comando do IOzone para um plano.
+
+    Args:
+        iozone: Executável do IOzone.
+        plan: Plano da rodada.
+        test_file: Arquivo temporário de teste, dentro do sistema de arquivos avaliado.
+
+    Returns:
+        A lista de argumentos para ``subprocess.run``.
+    """
+    command = [iozone]
+    for test in plan.tests:
+        command += ["-i", str(test)]
+    command += ["-s", f"{plan.file_size_kb}k"]
+    for record in plan.record_sizes_kb:
+        command += ["-r", f"{record}k"]
+    if plan.direct_io:
+        command.append("-I")
+    command += ["-R", "-f", str(test_file)]
+    return command
+
+
+def next_run_path(raw_dir: Path, fs_name: str) -> Path:
+    """Escolhe o próximo nome livre ``run-NNN.txt`` para um sistema de arquivos.
+
+    Args:
+        raw_dir: Pasta das saídas brutas (ex.: ``results/raw``).
+        fs_name: Nome do sistema de arquivos (subpasta).
+
+    Returns:
+        O caminho do próximo arquivo, numerado depois do maior já usado,
+        contando também as rodadas inválidas.
+    """
+    folder = raw_dir / fs_name
+    used = [int(path.name[4:7]) for path in folder.glob("run-[0-9][0-9][0-9]*.txt")]
+    return folder / f"run-{max(used, default=0) + 1:03d}.txt"
+
+
+def resolve_iozone(executable: str | None = None) -> str:
+    """Encontra o executável do IOzone.
+
+    Args:
+        executable: Caminho explícito; se ausente, usa a variável ``IOZONE`` ou o PATH.
+
+    Returns:
+        O executável como foi pedido: só o nome, quando vem do PATH, para que a
+        linha de comando gravada na saída bruta não exponha a pasta do usuário;
+        ou o caminho explícito, quando foi dado um.
+
+    Raises:
+        FileNotFoundError: Se o IOzone não for encontrado.
+    """
+    candidate = executable or os.environ.get("IOZONE") or "iozone"
+    if shutil.which(candidate) is None:
+        raise FileNotFoundError(
+            f"IOzone não encontrado ({candidate}); rode scripts/install_iozone.sh."
+        )
+    return candidate
+
+
+def run_once(
+    iozone: str,
+    plan: BenchmarkPlan,
+    filesystem: FileSystemProfile,
+    raw_dir: Path,
+    require_mount: bool = True,
+) -> RunResult:
+    """Roda o IOzone uma vez e grava a saída se ela for válida.
+
+    Args:
+        iozone: Executável do IOzone (ver ``resolve_iozone``).
+        plan: Plano da rodada.
+        filesystem: Sistema de arquivos onde o arquivo de teste é criado.
+        raw_dir: Pasta das saídas brutas.
+        require_mount: Exige que ``filesystem.mount_point`` seja um ponto de
+            montagem; só os testes desligam esta proteção.
+
+    Returns:
+        O caminho da saída gravada e a duração da rodada.
+
+    Raises:
+        RuntimeError: Se o sistema de arquivos não estiver montado ou o IOzone falhar.
+        InvalidOutputError: Se a saída não passar na validação; ela é gravada
+            como ``run-NNN.invalid.txt``.
+    """
+    if require_mount and not os.path.ismount(filesystem.mount_point):
+        raise RuntimeError(
+            f"{filesystem.mount_point} não está montado; rode 'sudo scripts/filesystems.sh up'."
+        )
+    output_path = next_run_path(raw_dir, filesystem.name)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    start = time.perf_counter()
+    completed = subprocess.run(
+        build_command(iozone, plan, filesystem.test_file),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    elapsed = time.perf_counter() - start
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"IOzone terminou com código {completed.returncode}: {completed.stderr.strip()}"
+        )
+
+    try:
+        validate_output(completed.stdout, plan)
+    except InvalidOutputError:
+        _write_new(output_path.with_suffix(".invalid.txt"), completed.stdout)
+        raise
+    _write_new(output_path, completed.stdout)
+    return RunResult(output_path, elapsed)
+
+
+def _write_new(path: Path, text: str) -> None:
+    """Grava um arquivo que ainda não existe (modo ``x``), sem nunca sobrescrever."""
+    with path.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(text)
