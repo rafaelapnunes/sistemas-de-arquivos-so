@@ -1,8 +1,9 @@
 """Agregação das rodadas e comparação entre os sistemas de arquivos.
 
-Lê as saídas válidas em ``results/raw/<fs>/run-NNN.txt``, calcula a média e o
-desvio padrão de cada combinação (sistema de arquivos, relatório, registro) e a
-razão entre as médias de dois sistemas de arquivos.
+Lê as saídas válidas em ``results/<cenário>/raw/<fs>/run-NNN.txt``, calcula a
+média e o desvio padrão de cada combinação (sistema de arquivos, relatório,
+registro) e a razão entre as médias de dois sistemas de arquivos, com intervalo
+de confiança de 95%.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 from iozone_bench.parser import Measurement, validate_output
 from iozone_bench.plan import REPORT_LABELS, BenchmarkPlan
 from iozone_bench.runner import RUN_GLOB
+from iozone_bench.stats import ratio_interval
 
 
 @dataclass(frozen=True)
@@ -47,11 +49,19 @@ class Comparison:
         report: Relatório do IOzone.
         record_size_kb: Tamanho do registro em KB.
         ratio: Média do numerador dividida pela média do denominador.
+        interval: Intervalo de confiança de 95% da razão; ``None`` se algum lado
+            tiver uma rodada só.
     """
 
     report: str
     record_size_kb: int
     ratio: float
+    interval: tuple[float, float] | None
+
+    @property
+    def differs(self) -> bool:
+        """Se o intervalo de confiança exclui 1 (os dois diferem com 95% de confiança)."""
+        return self.interval is not None and (self.interval[0] > 1 or self.interval[1] < 1)
 
 
 def load_runs(raw_dir: Path, plan: BenchmarkPlan) -> dict[str, list[list[Measurement]]]:
@@ -121,12 +131,21 @@ def compare(summaries: list[Summary], numerator: str, denominator: str) -> list[
         Uma razão para cada (relatório, registro) presente nos dois; razão maior
         que 1 indica que o numerador foi mais rápido.
     """
-    means = {(s.filesystem, s.report, s.record_size_kb): s.mean_kbps for s in summaries}
-    return [
-        Comparison(s.report, s.record_size_kb, s.mean_kbps / means[(denominator, s.report, s.record_size_kb)])
-        for s in summaries
-        if s.filesystem == numerator and (denominator, s.report, s.record_size_kb) in means
-    ]
+    by_key = {(s.filesystem, s.report, s.record_size_kb): s for s in summaries}
+    comparisons = []
+    for top in summaries:
+        bottom = by_key.get((denominator, top.report, top.record_size_kb))
+        if top.filesystem != numerator or bottom is None:
+            continue
+        interval = None
+        if top.stdev_kbps is not None and bottom.stdev_kbps is not None:
+            interval = ratio_interval(
+                top.mean_kbps, top.stdev_kbps, top.runs, bottom.mean_kbps, bottom.stdev_kbps, bottom.runs
+            )
+        comparisons.append(
+            Comparison(top.report, top.record_size_kb, top.mean_kbps / bottom.mean_kbps, interval)
+        )
+    return comparisons
 
 
 def write_summary_csv(summaries: list[Summary], path: Path) -> None:
@@ -163,6 +182,16 @@ def write_comparison_csv(comparisons: list[Comparison], path: Path) -> None:
     """
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
-        writer.writerow(["operacao", "registro_kb", "razao"])
+        writer.writerow(["operacao", "registro_kb", "razao", "ic95_inf", "ic95_sup", "difere"])
         for c in comparisons:
-            writer.writerow([REPORT_LABELS[c.report], c.record_size_kb, f"{c.ratio:.2f}"])
+            low, high = (f"{v:.2f}" for v in c.interval) if c.interval else ("", "")
+            writer.writerow(
+                [
+                    REPORT_LABELS[c.report],
+                    c.record_size_kb,
+                    f"{c.ratio:.2f}",
+                    low,
+                    high,
+                    ("sim" if c.differs else "não") if c.interval else "",
+                ]
+            )

@@ -6,8 +6,9 @@ Exemplo::
 
 Para cada cenário com rodadas em ``results/<cenário>/raw/<fs>/run-NNN.txt``,
 valida as rodadas contra o plano do cenário e grava em ``results/<cenário>/``:
-``summary.csv``, ``comparison.csv`` (ext4 dividido por FAT32, quando os dois
-existem) e ``figures/teste-<n>.png``.
+``summary.csv``, ``comparison.csv`` (ext4 dividido por FAT32, com intervalo de
+confiança, quando os dois existem), ``figures/teste-<n>.png`` e
+``figures/razao.png``.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from iozone_bench.analysis import (
 )
 from iozone_bench.parser import InvalidOutputError
 from iozone_bench.plan import FILESYSTEMS, SCENARIOS, Scenario
-from iozone_bench.plots import plot_test
+from iozone_bench.plots import plot_ratio, plot_test
 
 RESULTS_DIR = Path(__file__).parent / "results"
 
@@ -79,8 +80,20 @@ def analyze_scenario(scenario: Scenario, scenario_dir: Path) -> bool:
 
     numerator, denominator = list(FILESYSTEMS)[:2]
     if numerator in runs and denominator in runs:
-        write_comparison_csv(compare(summaries, numerator, denominator), scenario_dir / "comparison.csv")
-        print(f"[{scenario.name}] comparação: {scenario_dir / 'comparison.csv'} ({numerator} / {denominator})")
+        comparisons = compare(summaries, numerator, denominator)
+        write_comparison_csv(comparisons, scenario_dir / "comparison.csv")
+        plot_ratio(
+            comparisons,
+            FILESYSTEMS[numerator].label,
+            FILESYSTEMS[denominator].label,
+            scenario.label,
+            figures / "razao.png",
+        )
+        differs = sum(c.differs for c in comparisons)
+        print(
+            f"[{scenario.name}] comparação: {scenario_dir / 'comparison.csv'} "
+            f"({numerator} / {denominator}; {differs} de {len(comparisons)} com IC de 95% sem o 1)"
+        )
     print(f"[{scenario.name}] figuras: {figures}")
     return True
 

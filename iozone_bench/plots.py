@@ -1,9 +1,14 @@
-"""Gráficos de barras agrupadas comparando os sistemas de arquivos.
+"""Gráficos que comparam os sistemas de arquivos.
 
-Uma figura por teste do IOzone, com um painel por relatório (ex.: escrita e
-reescrita). O eixo x tem os tamanhos de registro e cada sistema de arquivos é
-uma barra com o desvio padrão das rodadas. O eixo y é logarítmico, porque a
-vazão com registro de 4 KB fica uma ou duas ordens de grandeza abaixo da de 1 MB.
+``plot_test`` desenha uma figura por teste do IOzone, com um painel por relatório
+(ex.: escrita e reescrita). O eixo x tem os tamanhos de registro e cada sistema
+de arquivos é uma barra com o desvio padrão das rodadas. O eixo y é logarítmico,
+porque a vazão com registro de 4 KB fica uma ou duas ordens de grandeza abaixo
+da de 1 MB; por isso essa figura mostra o efeito do registro, e não a diferença
+entre os sistemas.
+
+``plot_ratio`` responde à comparação: a razão entre as médias de dois sistemas
+para cada operação e registro, com o intervalo de confiança de 95%.
 """
 
 from __future__ import annotations
@@ -18,7 +23,7 @@ import matplotlib.pyplot as plt  # noqa: E402  (o backend precisa vir antes)
 
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator  # noqa: E402
 
-from iozone_bench.analysis import Summary  # noqa: E402
+from iozone_bench.analysis import Comparison, Summary  # noqa: E402
 from iozone_bench.plan import (  # noqa: E402
     FILESYSTEMS,
     REPORT_LABELS,
@@ -34,7 +39,11 @@ SERIES_HATCHES = ("", "//")
 TEXT_COLOR = "#191919"
 MUTED_COLOR = "#666666"
 GRID_COLOR = "#e5e5e5"
+#: Cor das razões cujo intervalo exclui 1.
+HIGHLIGHT_COLOR = "#c4561b"
 KB_PER_MIB = 1024
+#: Marcas candidatas do eixo da razão; ficam as que caem dentro dos limites.
+RATIO_TICKS = (0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 10)
 
 
 def plot_test(summaries: list[Summary], test: int, path: Path, scenario_label: str) -> None:
@@ -87,6 +96,68 @@ def plot_test(summaries: list[Summary], test: int, path: Path, scenario_label: s
     axes[0].set_ylabel("Vazão (MiB/s, escala log)", color=MUTED_COLOR)
     axes[0].legend(frameon=False)
     figure.suptitle(f"{TEST_LABELS[test]} ({scenario_label})", color=TEXT_COLOR, fontsize=13)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150, facecolor="white")
+    plt.close(figure)
+
+
+def plot_ratio(
+    comparisons: list[Comparison],
+    numerator_label: str,
+    denominator_label: str,
+    scenario_label: str,
+    path: Path,
+) -> None:
+    """Desenha a razão entre dois sistemas de arquivos com o intervalo de 95%.
+
+    Cada linha é uma combinação (operação, registro): o ponto é a razão e o traço,
+    o intervalo. As linhas cujo intervalo exclui 1 ficam em destaque. O eixo x é
+    logarítmico, para que 0,5 e 2 fiquem à mesma distância do 1.
+
+    Args:
+        comparisons: Saída de ``analysis.compare``.
+        numerator_label: Nome do sistema no numerador (ex.: ``"ext4"``).
+        denominator_label: Nome do sistema no denominador (ex.: ``"FAT32"``).
+        scenario_label: Descrição do cenário, mostrada no título.
+        path: Arquivo PNG de destino.
+    """
+    rows = list(reversed(comparisons))
+    figure, axis = plt.subplots(figsize=(8, 0.32 * len(rows) + 1.6))
+    for y, c in enumerate(rows):
+        point = HIGHLIGHT_COLOR if c.differs else TEXT_COLOR
+        if c.interval:
+            line = HIGHLIGHT_COLOR if c.differs else MUTED_COLOR
+            axis.plot(c.interval, (y, y), color=line, linewidth=2)
+        fill = point if c.differs else "white"
+        axis.plot(c.ratio, y, "o", color=point, markerfacecolor=fill, markersize=6)
+
+    values = [v for c in rows for v in (c.interval or (c.ratio, c.ratio))]
+    low, high = min(min(values), 0.9) / 1.15, max(max(values), 1.1) * 1.15
+    axis.set_xscale("log")
+    axis.set_xlim(low, high)
+    axis.xaxis.set_major_locator(FixedLocator([t for t in RATIO_TICKS if low <= t <= high]))
+    axis.xaxis.set_minor_locator(NullLocator())
+    axis.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}".replace(".", ",")))
+    axis.axvline(1, color=TEXT_COLOR, linewidth=1, linestyle="--")
+    labels = [f"{REPORT_LABELS[c.report]}, {_record_label(c.record_size_kb)}" for c in rows]
+    axis.set_yticks(range(len(rows)), labels)
+    axis.set_ylim(-0.7, len(rows) - 0.3)
+    axis.set_xlabel(f"Razão {numerator_label} / {denominator_label} (escala log)", color=MUTED_COLOR)
+    direction = {"transform": axis.transAxes, "color": MUTED_COLOR, "fontsize": 9}
+    axis.text(0.0, 1.01, f"← {denominator_label} mais rápido", **direction)
+    axis.text(1.0, 1.01, f"{numerator_label} mais rápido →", ha="right", **direction)
+    axis.grid(axis="x", color=GRID_COLOR, linewidth=0.8)
+    axis.set_axisbelow(True)
+    axis.tick_params(colors=MUTED_COLOR)
+    axis.tick_params(axis="y", length=0)
+    for side in ("top", "right", "left"):
+        axis.spines[side].set_visible(False)
+    axis.spines["bottom"].set_color(GRID_COLOR)
+    figure.suptitle(
+        f"{numerator_label} / {denominator_label} com IC de 95% ({scenario_label})",
+        color=TEXT_COLOR,
+        fontsize=12,
+    )
     figure.tight_layout()
     figure.savefig(path, dpi=150, facecolor="white")
     plt.close(figure)
