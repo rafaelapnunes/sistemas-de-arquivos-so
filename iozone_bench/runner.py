@@ -3,22 +3,29 @@
 Cada rodada vira um arquivo novo em ``results/<cenário>/raw/<fs>/run-NNN.txt``.
 Nenhum arquivo existente é sobrescrito, e uma saída só recebe esse nome depois
 de passar por ``validate_output``; se falhar, é guardada como
-``run-NNN.invalid.txt`` para diagnóstico e fica fora da análise.
+``run-NNN.invalid.txt`` para diagnóstico e fica fora da análise. Ao lado de
+cada saída fica um ``.meta.json`` com o horário, a duração, a linha de comando,
+o kernel e a montagem.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
+from iozone_bench.environment import describe
 from iozone_bench.parser import InvalidOutputError, validate_output
 from iozone_bench.plan import BenchmarkPlan, FileSystemProfile
 
 RUN_GLOB = "run-[0-9][0-9][0-9].txt"
+META_SUFFIX = ".meta.json"
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,19 @@ def build_command(iozone: str, plan: BenchmarkPlan, test_file: Path) -> list[str
         command.append("-e")
     command += ["-R", "-f", str(test_file)]
     return command
+
+
+def interleave(names: Sequence[str], repetitions: int) -> list[tuple[int, str]]:
+    """Ordem das rodadas, alternando os sistemas de arquivos a cada repetição.
+
+    Args:
+        names: Sistemas de arquivos, na ordem em que cada repetição os percorre.
+        repetitions: Quantas rodadas fazer em cada um.
+
+    Returns:
+        Pares (repetição, sistema), ex.: ``[(1, "ext4"), (1, "fat32"), (2, "ext4"), ...]``.
+    """
+    return [(repetition, name) for repetition in range(1, repetitions + 1) for name in names]
 
 
 def next_run_path(raw_dir: Path, fs_name: str) -> Path:
@@ -129,26 +149,48 @@ def run_once(
     output_path = next_run_path(raw_dir, filesystem.name)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    command = build_command(iozone, plan, filesystem.test_file)
+    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     start = time.perf_counter()
-    completed = subprocess.run(
-        build_command(iozone, plan, filesystem.test_file),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
     elapsed = time.perf_counter() - start
     if completed.returncode != 0:
         raise RuntimeError(
             f"IOzone terminou com código {completed.returncode}: {completed.stderr.strip()}"
         )
 
+    metadata = {
+        "filesystem": filesystem.name,
+        "started_at": started_at,
+        "elapsed_s": round(elapsed, 1),
+        "command": command,
+        **describe(filesystem.mount_point),
+    }
     try:
         validate_output(completed.stdout, plan)
     except InvalidOutputError:
-        _write_new(output_path.with_suffix(".invalid.txt"), completed.stdout)
+        _save(output_path.with_suffix(".invalid.txt"), completed.stdout, metadata)
         raise
-    _write_new(output_path, completed.stdout)
+    _save(output_path, completed.stdout, metadata)
     return RunResult(output_path, elapsed)
+
+
+def meta_path(output_path: Path) -> Path:
+    """Caminho do ``.meta.json`` de uma saída (ex.: ``run-001.txt`` -> ``run-001.meta.json``).
+
+    Args:
+        output_path: Saída bruta, válida ou inválida.
+
+    Returns:
+        O arquivo de metadados ao lado da saída.
+    """
+    return output_path.with_suffix(META_SUFFIX)
+
+
+def _save(output_path: Path, text: str, metadata: dict) -> None:
+    """Grava a saída bruta e os metadados dela, sem sobrescrever nenhum dos dois."""
+    _write_new(output_path, text)
+    _write_new(meta_path(output_path), json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
 
 
 def _write_new(path: Path, text: str) -> None:

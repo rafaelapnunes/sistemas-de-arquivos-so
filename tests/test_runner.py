@@ -1,5 +1,6 @@
 """Testes da execução do IOzone, com um executável falso que imprime a fixture."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -8,7 +9,14 @@ from conftest import FIXTURE, SMALL_PLAN
 
 from iozone_bench.parser import InvalidOutputError
 from iozone_bench.plan import BenchmarkPlan, FileSystemProfile
-from iozone_bench.runner import build_command, next_run_path, resolve_iozone, run_once
+from iozone_bench.runner import (
+    build_command,
+    interleave,
+    meta_path,
+    next_run_path,
+    resolve_iozone,
+    run_once,
+)
 
 
 def fake_iozone(folder: Path, text_source: Path) -> str:
@@ -53,6 +61,14 @@ def test_command_adds_flush_flag_when_plan_times_fsync():
     assert ("-e" in command, "-I" in command) == (True, False)
 
 
+def test_interleave_alternates_filesystems_each_repetition():
+    assert interleave(["ext4", "fat32"], 2) == [(1, "ext4"), (1, "fat32"), (2, "ext4"), (2, "fat32")]
+
+
+def test_meta_path_sits_next_to_output():
+    assert meta_path(Path("raw/ext4/run-007.txt")) == Path("raw/ext4/run-007.meta.json")
+
+
 def test_first_run_is_numbered_one(tmp_path):
     assert next_run_path(tmp_path, "ext4") == tmp_path / "ext4" / "run-001.txt"
 
@@ -75,6 +91,16 @@ def test_valid_run_is_saved_unchanged(tmp_path, filesystem):
     assert result.output_path.read_text(encoding="utf-8") == FIXTURE.read_text(encoding="utf-8")
 
 
+def test_valid_run_writes_metadata_with_command_and_duration(tmp_path, filesystem):
+    result = run_once(
+        fake_iozone(tmp_path, FIXTURE), SMALL_PLAN, filesystem, tmp_path / "raw", require_mount=False
+    )
+    metadata = json.loads(meta_path(result.output_path).read_text(encoding="utf-8"))
+    assert (metadata["filesystem"], metadata["command"][1:3], metadata["elapsed_s"] >= 0) == (
+        "ext4", ["-i", "0"], True
+    )
+
+
 def test_second_run_does_not_overwrite_first(tmp_path, filesystem):
     iozone = fake_iozone(tmp_path, FIXTURE)
     run_once(iozone, SMALL_PLAN, filesystem, tmp_path / "raw", require_mount=False)
@@ -89,4 +115,7 @@ def test_invalid_run_is_kept_apart_and_raises(tmp_path, filesystem):
         run_once(
             fake_iozone(tmp_path, broken), SMALL_PLAN, filesystem, tmp_path / "raw", require_mount=False
         )
-    assert [p.name for p in (tmp_path / "raw" / "ext4").iterdir()] == ["run-001.invalid.txt"]
+    assert sorted(p.name for p in (tmp_path / "raw" / "ext4").iterdir()) == [
+        "run-001.invalid.meta.json",
+        "run-001.invalid.txt",
+    ]

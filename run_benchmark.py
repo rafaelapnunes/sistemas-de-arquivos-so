@@ -1,11 +1,13 @@
-"""Roda o IOzone num sistema de arquivos e grava as saídas brutas.
+"""Roda o IOzone nos sistemas de arquivos pedidos e grava as saídas brutas.
 
 Exemplo (dentro do WSL, com as imagens montadas por ``scripts/filesystems.sh up``)::
 
-    python run_benchmark.py ext4
-    python run_benchmark.py fat32 --scenario cached --repetitions 1
+    python run_benchmark.py ext4 fat32
+    python run_benchmark.py ext4 fat32 --scenario cached --repetitions 2
 
-Cada rodada válida vira ``results/<cenário>/raw/<fs>/run-NNN.txt``; nada é sobrescrito.
+Com mais de um sistema, as rodadas são intercaladas (ext4, FAT32, ext4, ...).
+Cada rodada válida vira ``results/<cenário>/raw/<fs>/run-NNN.txt``, com o
+``run-NNN.meta.json`` ao lado; nada é sobrescrito.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from pathlib import Path
 
 from iozone_bench.parser import InvalidOutputError
 from iozone_bench.plan import FILESYSTEMS, SCENARIOS
-from iozone_bench.runner import resolve_iozone, run_once
+from iozone_bench.runner import interleave, resolve_iozone, run_once
 
 RESULTS_DIR = Path(__file__).parent / "results"
 
@@ -31,7 +33,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         Os argumentos interpretados.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("filesystem", choices=FILESYSTEMS, help="sistema de arquivos avaliado")
+    parser.add_argument(
+        "filesystems",
+        nargs="+",
+        choices=FILESYSTEMS,
+        help="sistemas de arquivos avaliados, na ordem em que cada repetição os percorre",
+    )
     parser.add_argument(
         "--scenario",
         choices=SCENARIOS,
@@ -41,14 +48,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--repetitions",
         type=int,
-        help="número de rodadas (padrão: o do cenário)",
+        help="rodadas por sistema de arquivos (padrão: o do cenário)",
     )
     parser.add_argument("--iozone", help="executável do IOzone (padrão: $IOZONE ou o PATH)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if len(set(args.filesystems)) != len(args.filesystems):
+        parser.error("cada sistema de arquivos só pode aparecer uma vez.")
+    if args.repetitions is not None and args.repetitions <= 0:
+        parser.error("--repetitions deve ser positivo.")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Executa as rodadas pedidas e informa onde cada saída foi gravada.
+    """Executa as rodadas pedidas, intercaladas, e informa onde cada saída foi gravada.
 
     Args:
         argv: Argumentos da linha de comando; ``None`` usa ``sys.argv``.
@@ -57,12 +69,12 @@ def main(argv: list[str] | None = None) -> int:
         Código de saída: 0 se todas as rodadas forem válidas, 1 caso contrário.
     """
     args = parse_args(argv)
-    filesystem = FILESYSTEMS[args.filesystem]
     scenario = SCENARIOS[args.scenario]
     repetitions = args.repetitions or scenario.plan.repetitions
     raw_dir = RESULTS_DIR / scenario.name / "raw"
     iozone = resolve_iozone(args.iozone)
-    for repetition in range(1, repetitions + 1):
+    for repetition, name in interleave(args.filesystems, repetitions):
+        filesystem = FILESYSTEMS[name]
         print(f"[{scenario.name}] [{filesystem.label}] rodada {repetition}/{repetitions}...", flush=True)
         try:
             result = run_once(iozone, scenario.plan, filesystem, raw_dir)
