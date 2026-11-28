@@ -1,0 +1,33 @@
+{
+  "filesystem": "fat32",
+  "started_at": "2026-11-27T23:35:29+00:00",
+  "elapsed_s": 26.7,
+  "command": [
+    "iozone",
+    "-i",
+    "0",
+    "-i",
+    "1",
+    "-i",
+    "2",
+    "-s",
+    "262144k",
+    "-r",
+    "4k",
+    "-r",
+    "64k",
+    "-r",
+    "1024k",
+    "-e",
+    "-R",
+    "-f",
+    "/mnt/iozone/fat32/iozone.tmp"
+  ],
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "mount": {
+    "source": "/dev/loop1",
+    "fstype": "vfat",
+    "options": "rw,relatime,uid=1000,gid=1000,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,errors=remount-ro"
+  },
+  "loop_direct_io": true
+}

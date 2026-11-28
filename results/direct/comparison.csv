@@ -1,19 +1,19 @@
-operacao,registro_kb,razao
-Escrita,4,1.16
-Escrita,64,1.12
-Escrita,1024,0.94
-Reescrita,4,0.71
-Reescrita,64,0.94
-Reescrita,1024,1.15
-Leitura,4,0.92
-Leitura,64,1.00
-Leitura,1024,1.05
-Releitura,4,0.99
-Releitura,64,0.74
-Releitura,1024,0.97
-Leitura aleatória,4,0.85
-Leitura aleatória,64,0.95
-Leitura aleatória,1024,0.90
-Escrita aleatória,4,0.90
-Escrita aleatória,64,0.97
-Escrita aleatória,1024,0.99
+operacao,registro_kb,razao,ic95_inf,ic95_sup,difere
+Escrita,4,1.11,0.67,1.82,não
+Escrita,64,1.12,0.62,2.05,não
+Escrita,1024,0.98,0.44,2.14,não
+Reescrita,4,0.80,0.57,1.13,não
+Reescrita,64,0.96,0.83,1.10,não
+Reescrita,1024,1.13,0.99,1.28,não
+Leitura,4,0.95,0.75,1.19,não
+Leitura,64,1.15,0.71,1.86,não
+Leitura,1024,1.06,0.89,1.26,não
+Releitura,4,0.98,0.68,1.41,não
+Releitura,64,0.64,0.40,1.02,não
+Releitura,1024,0.94,0.82,1.08,não
+Leitura aleatória,4,0.91,0.82,1.00,sim
+Leitura aleatória,64,0.97,0.88,1.07,não
+Leitura aleatória,1024,0.94,0.75,1.17,não
+Escrita aleatória,4,1.05,0.77,1.41,não
+Escrita aleatória,64,0.95,0.85,1.06,não
+Escrita aleatória,1024,0.98,0.90,1.07,não
