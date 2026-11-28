@@ -8,12 +8,15 @@ vazão com registro de 4 KB fica uma ou duas ordens de grandeza abaixo da de 1 M
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  (o backend precisa vir antes)
+
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator  # noqa: E402
 
 from iozone_bench.analysis import Summary  # noqa: E402
 from iozone_bench.plan import (  # noqa: E402
@@ -34,13 +37,14 @@ GRID_COLOR = "#e5e5e5"
 KB_PER_MIB = 1024
 
 
-def plot_test(summaries: list[Summary], test: int, path: Path) -> None:
+def plot_test(summaries: list[Summary], test: int, path: Path, scenario_label: str) -> None:
     """Desenha a figura de um teste do IOzone e grava em PNG.
 
     Args:
         summaries: Saída de ``analysis.summarize``.
         test: Número do teste (chave de ``REPORTS_BY_TEST``).
         path: Arquivo PNG de destino.
+        scenario_label: Descrição do cenário, mostrada no título.
     """
     reports = REPORTS_BY_TEST[test]
     filesystems = [name for name in FILESYSTEMS if any(s.filesystem == name for s in summaries)]
@@ -76,12 +80,32 @@ def plot_test(summaries: list[Summary], test: int, path: Path) -> None:
             axis.spines[side].set_visible(False)
         for side in ("left", "bottom"):
             axis.spines[side].set_color(GRID_COLOR)
+    low, high = axes[0].get_ylim()
+    axes[0].yaxis.set_major_locator(FixedLocator(_log_ticks(low, high)))
+    axes[0].yaxis.set_minor_locator(NullLocator())
+    axes[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}".replace(".", ",")))
     axes[0].set_ylabel("Vazão (MiB/s, escala log)", color=MUTED_COLOR)
     axes[0].legend(frameon=False)
-    figure.suptitle(TEST_LABELS[test], color=TEXT_COLOR, fontsize=13)
+    figure.suptitle(f"{TEST_LABELS[test]} ({scenario_label})", color=TEXT_COLOR, fontsize=13)
     figure.tight_layout()
     figure.savefig(path, dpi=150, facecolor="white")
     plt.close(figure)
+
+
+def _log_ticks(low: float, high: float) -> list[float]:
+    """Marcas redondas entre ``low`` e ``high``, para eixos log.
+
+    O matplotlib rotula as marcas secundárias (ex.: "6 × 10¹") quando o eixo cobre
+    menos de uma década; marcas fixas mantêm o mesmo estilo em qualquer faixa.
+    Usa 1, 2, 5, 10...; se isso der menos de três marcas, usa a série mais fina
+    1, 1,5, 2, 3, 5, 7, 10...
+    """
+    decades = range(math.floor(math.log10(low)), math.ceil(math.log10(high)) + 1)
+    for mantissas in ((1, 2, 5), (1, 1.5, 2, 3, 5, 7)):
+        ticks = [m * 10**e for e in decades for m in mantissas if low <= m * 10**e <= high]
+        if len(ticks) >= 3:
+            break
+    return ticks
 
 
 def _record_label(record_kb: int) -> str:

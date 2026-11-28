@@ -3,9 +3,9 @@
 Exemplo (dentro do WSL, com as imagens montadas por ``scripts/filesystems.sh up``)::
 
     python run_benchmark.py ext4
-    python run_benchmark.py fat32 --repetitions 1
+    python run_benchmark.py fat32 --scenario cached --repetitions 1
 
-Cada rodada válida vira ``results/raw/<fs>/run-NNN.txt``; nada é sobrescrito.
+Cada rodada válida vira ``results/<cenário>/raw/<fs>/run-NNN.txt``; nada é sobrescrito.
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ import sys
 from pathlib import Path
 
 from iozone_bench.parser import InvalidOutputError
-from iozone_bench.plan import DEFAULT_PLAN, FILESYSTEMS
+from iozone_bench.plan import FILESYSTEMS, SCENARIOS
 from iozone_bench.runner import resolve_iozone, run_once
 
-RAW_DIR = Path(__file__).parent / "results" / "raw"
+RESULTS_DIR = Path(__file__).parent / "results"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -33,10 +33,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("filesystem", choices=FILESYSTEMS, help="sistema de arquivos avaliado")
     parser.add_argument(
+        "--scenario",
+        choices=SCENARIOS,
+        default="direct",
+        help="cenário de medição (padrão: direct)",
+    )
+    parser.add_argument(
         "--repetitions",
         type=int,
-        default=DEFAULT_PLAN.repetitions,
-        help=f"número de rodadas (padrão: {DEFAULT_PLAN.repetitions})",
+        help="número de rodadas (padrão: o do cenário)",
     )
     parser.add_argument("--iozone", help="executável do IOzone (padrão: $IOZONE ou o PATH)")
     return parser.parse_args(argv)
@@ -53,11 +58,14 @@ def main(argv: list[str] | None = None) -> int:
     """
     args = parse_args(argv)
     filesystem = FILESYSTEMS[args.filesystem]
+    scenario = SCENARIOS[args.scenario]
+    repetitions = args.repetitions or scenario.plan.repetitions
+    raw_dir = RESULTS_DIR / scenario.name / "raw"
     iozone = resolve_iozone(args.iozone)
-    for repetition in range(1, args.repetitions + 1):
-        print(f"[{filesystem.label}] rodada {repetition}/{args.repetitions}...", flush=True)
+    for repetition in range(1, repetitions + 1):
+        print(f"[{scenario.name}] [{filesystem.label}] rodada {repetition}/{repetitions}...", flush=True)
         try:
-            result = run_once(iozone, DEFAULT_PLAN, filesystem, RAW_DIR)
+            result = run_once(iozone, scenario.plan, filesystem, raw_dir)
         except (InvalidOutputError, RuntimeError) as error:
             print(f"Erro: {error}", file=sys.stderr)
             return 1

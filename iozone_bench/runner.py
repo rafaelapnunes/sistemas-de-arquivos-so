@@ -1,8 +1,8 @@
 """Execução do IOzone e gravação protegida das saídas brutas.
 
-Cada rodada vira um arquivo novo em ``results/raw/<fs>/run-NNN.txt``. Nenhum
-arquivo existente é sobrescrito, e uma saída só recebe esse nome depois de
-passar por ``validate_output``; se falhar, é guardada como
+Cada rodada vira um arquivo novo em ``results/<cenário>/raw/<fs>/run-NNN.txt``.
+Nenhum arquivo existente é sobrescrito, e uma saída só recebe esse nome depois
+de passar por ``validate_output``; se falhar, é guardada como
 ``run-NNN.invalid.txt`` para diagnóstico e fica fora da análise.
 """
 
@@ -53,6 +53,8 @@ def build_command(iozone: str, plan: BenchmarkPlan, test_file: Path) -> list[str
         command += ["-r", f"{record}k"]
     if plan.direct_io:
         command.append("-I")
+    if plan.include_flush:
+        command.append("-e")
     command += ["-R", "-f", str(test_file)]
     return command
 
@@ -61,7 +63,7 @@ def next_run_path(raw_dir: Path, fs_name: str) -> Path:
     """Escolhe o próximo nome livre ``run-NNN.txt`` para um sistema de arquivos.
 
     Args:
-        raw_dir: Pasta das saídas brutas (ex.: ``results/raw``).
+        raw_dir: Pasta das saídas brutas (ex.: ``results/direct/raw``).
         fs_name: Nome do sistema de arquivos (subpasta).
 
     Returns:

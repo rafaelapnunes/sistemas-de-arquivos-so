@@ -1,7 +1,7 @@
 """Testes da leitura e validação da saída do IOzone, sobre a fixture real."""
 
 import pytest
-from conftest import SMALL_PLAN
+from conftest import SMALL_FLUSH_PLAN, SMALL_PLAN
 
 from iozone_bench.parser import (
     InvalidOutputError,
@@ -44,6 +44,28 @@ def test_rejects_output_in_operations_per_second(output):
 def test_rejects_output_without_direct_io_when_plan_requires_it(output):
     with pytest.raises(InvalidOutputError, match="O_DIRECT"):
         validate_output(output.replace("O_DIRECT feature enabled", ""), SMALL_PLAN)
+
+
+def test_rejects_direct_io_output_when_plan_uses_cache(output):
+    plan = BenchmarkPlan(file_size_kb=4096, direct_io=False)
+    with pytest.raises(InvalidOutputError, match="O_DIRECT"):
+        validate_output(output, plan)
+
+
+def test_accepts_real_output_with_flush_in_timing(flush_output):
+    assert len(validate_output(flush_output, SMALL_FLUSH_PLAN)) == 6 * 3
+
+
+def test_rejects_output_without_flush_when_plan_requires_it(output):
+    plan = BenchmarkPlan(file_size_kb=4096, direct_io=True, include_flush=True)
+    with pytest.raises(InvalidOutputError, match="fsync"):
+        validate_output(output, plan)
+
+
+def test_rejects_output_with_flush_when_plan_does_not_ask(flush_output):
+    plan = BenchmarkPlan(file_size_kb=4096, direct_io=False)
+    with pytest.raises(InvalidOutputError, match="fsync"):
+        validate_output(flush_output, plan)
 
 
 def test_rejects_output_missing_a_planned_record_size(output):

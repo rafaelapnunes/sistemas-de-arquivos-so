@@ -1,12 +1,13 @@
-"""Agrega as rodadas gravadas e gera as tabelas e os gráficos.
+"""Agrega as rodadas gravadas e gera as tabelas e os gráficos de cada cenário.
 
 Exemplo::
 
     python analyze_results.py
 
-Lê ``results/raw/<fs>/run-NNN.txt``, valida cada rodada contra o plano e grava
-``results/summary.csv``, ``results/comparison.csv`` (ext4 dividido por FAT32,
-quando os dois existem) e ``results/figures/teste-<n>.png``.
+Para cada cenário com rodadas em ``results/<cenário>/raw/<fs>/run-NNN.txt``,
+valida as rodadas contra o plano do cenário e grava em ``results/<cenário>/``:
+``summary.csv``, ``comparison.csv`` (ext4 dividido por FAT32, quando os dois
+existem) e ``figures/teste-<n>.png``.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from iozone_bench.analysis import (
     write_summary_csv,
 )
 from iozone_bench.parser import InvalidOutputError
-from iozone_bench.plan import DEFAULT_PLAN, FILESYSTEMS
+from iozone_bench.plan import FILESYSTEMS, SCENARIOS, Scenario
 from iozone_bench.plots import plot_test
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -43,44 +44,68 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--results-dir",
         type=Path,
         default=RESULTS_DIR,
-        help="pasta com raw/ e onde as tabelas e figuras são gravadas (padrão: results)",
+        help="pasta com uma subpasta por cenário (padrão: results)",
     )
     return parser.parse_args(argv)
 
 
+def analyze_scenario(scenario: Scenario, scenario_dir: Path) -> bool:
+    """Gera as tabelas e os gráficos de um cenário.
+
+    Args:
+        scenario: Cenário analisado.
+        scenario_dir: Pasta do cenário, com ``raw/`` dentro.
+
+    Returns:
+        ``True`` se havia rodadas para analisar, ``False`` se a pasta estava vazia.
+
+    Raises:
+        InvalidOutputError: Se alguma rodada gravada não for válida para o plano do cenário.
+    """
+    raw_dir = scenario_dir / "raw"
+    runs = load_runs(raw_dir, scenario.plan) if raw_dir.is_dir() else {}
+    if not runs:
+        return False
+
+    summaries = summarize(runs)
+    write_summary_csv(summaries, scenario_dir / "summary.csv")
+    counts = ", ".join(f"{fs}: {len(r)} rodadas" for fs, r in runs.items())
+    print(f"[{scenario.name}] resumo: {scenario_dir / 'summary.csv'} ({counts})")
+
+    figures = scenario_dir / "figures"
+    figures.mkdir(exist_ok=True)
+    for test in scenario.plan.tests:
+        plot_test(summaries, test, figures / f"teste-{test}.png", scenario.label)
+
+    numerator, denominator = list(FILESYSTEMS)[:2]
+    if numerator in runs and denominator in runs:
+        write_comparison_csv(compare(summaries, numerator, denominator), scenario_dir / "comparison.csv")
+        print(f"[{scenario.name}] comparação: {scenario_dir / 'comparison.csv'} ({numerator} / {denominator})")
+    print(f"[{scenario.name}] figuras: {figures}")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Gera as tabelas e os gráficos a partir das saídas brutas.
+    """Analisa todos os cenários que têm rodadas gravadas.
 
     Args:
         argv: Argumentos da linha de comando; ``None`` usa ``sys.argv``.
 
     Returns:
-        Código de saída: 0 em caso de sucesso, 1 se faltar rodada ou alguma for inválida.
+        Código de saída: 0 em caso de sucesso, 1 se nenhum cenário tiver rodadas
+        ou alguma rodada for inválida.
     """
     results_dir = parse_args(argv).results_dir
-    try:
-        runs = load_runs(results_dir / "raw", DEFAULT_PLAN)
-    except InvalidOutputError as error:
-        print(f"Erro: {error}", file=sys.stderr)
+    analyzed = 0
+    for scenario in SCENARIOS.values():
+        try:
+            analyzed += analyze_scenario(scenario, results_dir / scenario.name)
+        except InvalidOutputError as error:
+            print(f"Erro em {scenario.name}: {error}", file=sys.stderr)
+            return 1
+    if not analyzed:
+        print(f"Erro: nenhuma rodada em {results_dir}/<cenário>/raw/.", file=sys.stderr)
         return 1
-    if not runs:
-        print(f"Erro: nenhuma rodada em {results_dir / 'raw'}.", file=sys.stderr)
-        return 1
-
-    summaries = summarize(runs)
-    write_summary_csv(summaries, results_dir / "summary.csv")
-    print(f"Resumo: {results_dir / 'summary.csv'} ({', '.join(f'{fs}: {len(r)} rodadas' for fs, r in runs.items())})")
-
-    numerator, denominator = list(FILESYSTEMS)[:2]
-    if numerator in runs and denominator in runs:
-        write_comparison_csv(compare(summaries, numerator, denominator), results_dir / "comparison.csv")
-        print(f"Comparação: {results_dir / 'comparison.csv'} ({numerator} / {denominator})")
-
-    figures = results_dir / "figures"
-    figures.mkdir(exist_ok=True)
-    for test in DEFAULT_PLAN.tests:
-        plot_test(summaries, test, figures / f"teste-{test}.png")
-    print(f"Figuras: {figures}")
     return 0
 
 

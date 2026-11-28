@@ -15,6 +15,7 @@ from iozone_bench.plan import BenchmarkPlan
 
 UNITS_LINE = "Output is in kBytes/sec"
 DIRECT_IO_LINE = "O_DIRECT feature enabled"
+FLUSH_LINE = "Include fsync in write timing"
 EXCEL_MARKER = "Excel output is below:"
 _REPORT_TITLE = re.compile(r'^"(?P<title>[^"]+ report)"$')
 _QUOTED_INT = re.compile(r'"(\d+)"')
@@ -119,9 +120,10 @@ def parse_result_table(text: str, plan: BenchmarkPlan) -> list[Measurement]:
 def validate_output(text: str, plan: BenchmarkPlan) -> list[Measurement]:
     """Confere a saída de uma rodada contra o plano e devolve as medições.
 
-    A saída é válida quando está em kB/s, usou O_DIRECT se o plano pede, tem exatamente uma medição positiva para
-    cada combinação (relatório, registro) do plano com o tamanho de arquivo do
-    plano, e a tabela legível concorda com o bloco "Excel output".
+    A saída é válida quando está em kB/s, usou O_DIRECT e incluiu o ``fsync`` no
+    tempo exatamente quando o plano pede, tem exatamente uma medição positiva
+    para cada combinação (relatório, registro) do plano com o tamanho de arquivo
+    do plano, e a tabela legível concorda com o bloco "Excel output".
 
     Args:
         text: Saída completa do IOzone.
@@ -135,8 +137,8 @@ def validate_output(text: str, plan: BenchmarkPlan) -> list[Measurement]:
     """
     if UNITS_LINE not in text:
         raise InvalidOutputError(f"Unidade inesperada: a linha '{UNITS_LINE}' não aparece.")
-    if plan.direct_io and DIRECT_IO_LINE not in text:
-        raise InvalidOutputError(f"O plano pede O_DIRECT, mas a linha '{DIRECT_IO_LINE}' não aparece.")
+    _check_option(text, DIRECT_IO_LINE, plan.direct_io, "O_DIRECT")
+    _check_option(text, FLUSH_LINE, plan.include_flush, "fsync no tempo")
     excel = parse_excel_report(text)
     table = parse_result_table(text, plan)
 
@@ -160,6 +162,24 @@ def validate_output(text: str, plan: BenchmarkPlan) -> list[Measurement]:
     if problems:
         raise InvalidOutputError("Saída inválida: " + "; ".join(problems) + ".")
     return excel
+
+
+def _check_option(text: str, line: str, expected: bool, name: str) -> None:
+    """Confere se a linha que o IOzone imprime para uma opção bate com o plano.
+
+    Args:
+        text: Saída completa do IOzone.
+        line: Linha que o IOzone imprime quando a opção está ligada.
+        expected: Se o plano liga a opção.
+        name: Nome da opção para a mensagem de erro.
+
+    Raises:
+        InvalidOutputError: Se a opção estiver ligada sem o plano pedir, ou o contrário.
+    """
+    if (line in text) != expected:
+        wanted = "pede" if expected else "não pede"
+        found = "não aparece" if expected else "aparece"
+        raise InvalidOutputError(f"O plano {wanted} {name}, mas a linha '{line}' {found}.")
 
 
 def _key(measurement: Measurement) -> tuple[str, int, int]:

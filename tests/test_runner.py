@@ -47,6 +47,12 @@ def test_command_omits_direct_io_when_disabled():
     assert "-I" not in build_command("iozone", plan, Path("/x"))
 
 
+def test_command_adds_flush_flag_when_plan_times_fsync():
+    plan = BenchmarkPlan(direct_io=False, include_flush=True)
+    command = build_command("iozone", plan, Path("/x"))
+    assert ("-e" in command, "-I" in command) == (True, False)
+
+
 def test_first_run_is_numbered_one(tmp_path):
     assert next_run_path(tmp_path, "ext4") == tmp_path / "ext4" / "run-001.txt"
 

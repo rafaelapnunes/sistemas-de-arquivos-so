@@ -1,8 +1,9 @@
-"""Plano de medição e perfis dos sistemas de arquivos avaliados.
+"""Plano de medição, cenários e perfis dos sistemas de arquivos avaliados.
 
 Este módulo concentra todas as decisões que afetam os números: quais testes do
-IOzone rodam, com que tamanho de arquivo e de registro, se o cache é ignorado e
-quantas repetições são feitas. Os outros módulos só leem estas definições.
+IOzone rodam, com que tamanho de arquivo e de registro, se o cache é ignorado,
+se o ``fsync`` entra no tempo e quantas repetições são feitas. Os outros módulos
+só leem estas definições.
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ class BenchmarkPlan:
         file_size_kb: Tamanho do arquivo de teste em KB (opção ``-s``).
         record_sizes_kb: Tamanhos de registro em KB (uma opção ``-r`` para cada).
         direct_io: Se verdadeiro, usa O_DIRECT (opção ``-I``) para não medir o cache.
+        include_flush: Se verdadeiro, inclui o ``fsync`` no tempo de escrita (opção ``-e``).
         repetitions: Quantas rodadas fazer por sistema de arquivos.
     """
 
@@ -80,7 +82,8 @@ class BenchmarkPlan:
     file_size_kb: int = 256 * 1024
     record_sizes_kb: tuple[int, ...] = (4, 64, 1024)
     direct_io: bool = True
-    repetitions: int = 3
+    include_flush: bool = False
+    repetitions: int = 5
 
     def __post_init__(self) -> None:
         """Rejeita planos que o IOzone não executa ou que o parser não entende.
@@ -105,5 +108,29 @@ class BenchmarkPlan:
         return tuple(report for test in self.tests for report in REPORTS_BY_TEST[test])
 
 
-#: Plano usado nas medições do trabalho (decidido na Etapa 2).
-DEFAULT_PLAN = BenchmarkPlan()
+@dataclass(frozen=True)
+class Scenario:
+    """Um plano de medição com nome, usado como pasta em ``results/``.
+
+    Attributes:
+        name: Identificador curto, usado na pasta ``results/<name>/`` e na linha de comando.
+        label: Descrição para tabelas e gráficos.
+        plan: Plano das rodadas deste cenário.
+    """
+
+    name: str
+    label: str
+    plan: BenchmarkPlan
+
+
+#: Cenários medidos no trabalho. ``direct`` contorna o cache de páginas e mede o
+#: caminho até o disco; ``cached`` usa o cache, como um programa comum, e conta o
+#: ``fsync`` no tempo de escrita, onde journaling e alocação pesam.
+SCENARIOS: dict[str, Scenario] = {
+    "direct": Scenario("direct", "O_DIRECT, sem cache de páginas", BenchmarkPlan()),
+    "cached": Scenario(
+        "cached",
+        "Com cache de páginas e fsync no tempo",
+        BenchmarkPlan(direct_io=False, include_flush=True),
+    ),
+}

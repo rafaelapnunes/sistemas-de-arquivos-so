@@ -6,7 +6,7 @@ from conftest import FIXTURE, SMALL_PLAN
 
 from iozone_bench.analysis import compare, load_runs, summarize, write_summary_csv
 from iozone_bench.parser import Measurement
-from iozone_bench.plots import plot_test
+from iozone_bench.plots import _log_ticks, plot_test
 
 
 def run(value: int) -> list[Measurement]:
@@ -51,5 +51,13 @@ def test_summary_csv_uses_portuguese_operation_names(tmp_path):
 
 def test_plot_writes_png(tmp_path):
     path = tmp_path / "teste-0.png"
-    plot_test(summarize({"ext4": [run(100)], "fat32": [run(50)]}), 0, path)
+    plot_test(summarize({"ext4": [run(100)], "fat32": [run(50)]}), 0, path, "cenário")
     assert path.read_bytes().startswith(b"\x89PNG")
+
+
+def test_log_ticks_use_one_two_five_over_several_decades():
+    assert _log_ticks(5, 700) == [5, 10, 20, 50, 100, 200, 500]
+
+
+def test_log_ticks_get_finer_within_one_decade():
+    assert _log_ticks(55, 175) == [70, 100, 150]
