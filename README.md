@@ -8,7 +8,6 @@
 <p align="center">
   <a href=".python-version"><img src="https://img.shields.io/badge/Python-3.13-2B6CB0?style=for-the-badge&amp;logo=python&amp;logoColor=white&amp;labelColor=1A365D" alt="Python 3.13"></a>
   <a href="requirements.txt"><img src="https://img.shields.io/badge/matplotlib-3.11.2-2B6CB0?style=for-the-badge&amp;labelColor=1A365D" alt="matplotlib 3.11.2"></a>
-  <a href="requirements.txt"><img src="https://img.shields.io/badge/markdown-3.11.4-2B6CB0?style=for-the-badge&amp;labelColor=1A365D" alt="markdown 3.11.4"></a>
   <a href="requirements.txt"><img src="https://img.shields.io/badge/pytest-9.2.0-2B6CB0?style=for-the-badge&amp;logo=pytest&amp;logoColor=white&amp;labelColor=1A365D" alt="pytest 9.2.0"></a>
   <br>
   <a href="scripts/install_iozone.sh"><img src="https://img.shields.io/badge/IOzone-3.511-2B6CB0?style=for-the-badge&amp;labelColor=1A365D" alt="IOzone 3.511"></a>
@@ -36,10 +35,10 @@ Trabalho 3 da disciplina de Sistemas Operacionais, feito individualmente. O enun
 
 O sistema estudado é o **Google File System (GFS)**, descrito por Ghemawat, Gobioff e Leung no SOSP 2003. O enunciado pede uma apresentação de 8 slides e um texto de cerca de 4 páginas, com ilustrações, sobre características, estrutura, funcionamento e desempenho. O GFS foi escolhido porque o artigo original cobre exatamente esses quatro pontos numa fonte única e oficial, com medições próprias; NFS, NTFS, FAT, ReiserFS, ext3 e ext4 não são aceitos pelo enunciado.
 
-| Entrega | Arquivo | Fonte |
-| --- | --- | --- |
-| Texto (5 páginas, 3 figuras e 2 tabelas) | [docs/PARTE1_GFS.pdf](docs/PARTE1_GFS.pdf) | [docs/PARTE1_GFS.md](docs/PARTE1_GFS.md) |
-| Apresentação (8 slides) | [docs/SLIDES_PARTE1.pdf](docs/SLIDES_PARTE1.pdf) | [docs/slides/parte1.html](docs/slides/parte1.html) |
+| Entrega | Arquivo |
+| --- | --- |
+| Texto (5 páginas, 3 figuras e 2 tabelas) | [docs/PARTE1_GFS.pdf](docs/PARTE1_GFS.pdf) |
+| Apresentação (8 slides) | [docs/SLIDES_PARTE1.pdf](docs/SLIDES_PARTE1.pdf) |
 
 As figuras ficam em [docs/figuras/](docs/figuras/): a arquitetura e o fluxo de escrita foram redesenhados em SVG a partir das Figuras 1 e 2 do artigo, e o gráfico dos micro-benchmarks é gerado por [scripts/gfs_figures.py](scripts/gfs_figures.py) com os números da seção 6.1. Todos os números do texto e dos slides vêm do artigo.
 
@@ -80,7 +79,7 @@ Os dois sistemas de arquivos ficam em duas partições de 2 GiB do mesmo pen dri
 | Estatística | [`iozone_bench/stats.py`](iozone_bench/stats.py) | Intervalo de confiança de 95% da razão (Welch sobre o log da razão) |
 | Gráficos | [`iozone_bench/plots.py`](iozone_bench/plots.py) | Uma figura por teste (barras com eixo log, mostra o efeito do registro) e a figura da razão com intervalo (mostra a diferença entre os sistemas) |
 | Ambiente | [`scripts/filesystems.sh`](scripts/filesystems.sh), [`scripts/install_iozone.sh`](scripts/install_iozone.sh) | Particiona e formata o pen drive (ou cria as imagens) e monta os dois sistemas; baixa, confere o SHA-256 e compila o IOzone |
-| Documentos | [`scripts/build_pdf.py`](scripts/build_pdf.py), [`scripts/gfs_figures.py`](scripts/gfs_figures.py) | Gera os PDFs dos textos (Markdown) e dos slides (HTML) pelo Chrome ou Edge em modo headless; desenha o gráfico do GFS |
+| Figuras da Parte 1 | [`scripts/gfs_figures.py`](scripts/gfs_figures.py) | Desenha o gráfico de desempenho do GFS |
 
 Decisões que afetam os números: cada `scripts/filesystems.sh up pendrive` apaga o pen drive e recria as duas partições, alinhadas a 4 MiB (tamanho comum do bloco de apagamento da flash), e cada `up loop` recria as duas imagens pré-alocadas; nos dois casos o ext4 é formatado sem inicialização preguiçosa, para não haver escrita em segundo plano durante a medição. No pen drive o arquivo de teste é de 64 MB porque a escrita aleatória dele fica entre 0,1 e 0,3 MiB/s: com 256 MB uma rodada do `direct` passaria de uma hora, e o tamanho não decide se o cache entra na medida: o O_DIRECT já o tira do caminho e, no `cached`, os dois tamanhos cabem na RAM. As rodadas são intercaladas (ext4, FAT32, ext4, ...) para que variações do host ao longo do tempo não favoreçam um dos dois; são 5 por sistema e cenário. Uma diferença entre os dois só é tratada como real quando o intervalo de confiança de 95% da razão não contém 1 (coluna `difere` do `comparison.csv`). Uma saída que falha na validação é guardada como `run-NNN.invalid.txt` e fica fora da análise. No FAT32, a primeira escrita do arquivo não é direta mesmo com `-I`: o `fat_direct_IO` do kernel (`fs/fat/inode.c`) devolve 0 quando a escrita aumenta o arquivo, e o kernel completa a operação pelo cache; reescrita e escrita aleatória, sobre o arquivo já existente, são diretas.
 
@@ -102,10 +101,10 @@ No cenário [`direct`](results/wsl-loop/direct/), o tamanho do registro pesa mui
 
 No cenário [`cached`](results/wsl-loop/cached/), a única diferença com intervalo sem o 1 é a escrita de um arquivo novo com 4 KB: 108 MiB/s no ext4 contra 67 MiB/s no FAT32, razão 1,60 (1,06 a 2,42); com 1 MB a razão é 1,36 (0,96 a 1,92). Na reescrita, sobre blocos já alocados, os dois empatam (razões de 0,88 a 1,01). As leituras (sequenciais e aleatórias) vêm do cache de páginas, com médias entre 2,4 e 6 GiB/s, variação alta e nenhuma diferença significativa entre os sistemas.
 
-| Entrega | Arquivo | Fonte |
-| --- | --- | --- |
-| Análise dos resultados (10 páginas) | [docs/ANALISE_PARTE2.pdf](docs/ANALISE_PARTE2.pdf) | [docs/ANALISE_PARTE2.md](docs/ANALISE_PARTE2.md) |
-| Apresentação (12 slides) | [docs/SLIDES_PARTE2.pdf](docs/SLIDES_PARTE2.pdf) | [docs/slides/parte2.html](docs/slides/parte2.html) |
+| Entrega | Arquivo |
+| --- | --- |
+| Análise dos resultados (10 páginas) | [docs/ANALISE_PARTE2.pdf](docs/ANALISE_PARTE2.pdf) |
+| Apresentação (12 slides) | [docs/SLIDES_PARTE2.pdf](docs/SLIDES_PARTE2.pdf) |
 
 ## Tecnologias
 
@@ -113,7 +112,6 @@ No cenário [`cached`](results/wsl-loop/cached/), a única diferença com interv
 | --- | --- | --- |
 | Linguagem | **Python 3.13** | Execução, validação, análise e gráficos. Configuração em [.python-version](.python-version). |
 | Gráficos | **matplotlib 3.11.2** | Figuras de `results/<bancada>/<cenário>/figures/` e o gráfico do GFS. Versão em [requirements.txt](requirements.txt). |
-| Documentos | **markdown 3.11.4**, **Chrome ou Edge** | Converte os textos em HTML e imprime textos e slides em PDF (`scripts/build_pdf.py`). |
 | Testes | **pytest 9.2.0** | Testes de `tests/`. Versão em [requirements.txt](requirements.txt); configuração em [pytest.ini](pytest.ini). |
 | Benchmark | **IOzone 3.511** | Medição de E/S, compilado do código-fonte oficial pelo [scripts/install_iozone.sh](scripts/install_iozone.sh). |
 | Ambiente | **WSL 2 com Debian 13**, **dosfstools** | Linux onde rodam o IOzone e os sistemas ext4 e FAT32 (`mkfs.vfat` vem do dosfstools). |
@@ -163,7 +161,6 @@ O `up pendrive` **apaga o pen drive inteiro**: ele só aceita um disco USB sem n
 | `python run_benchmark.py ext4 fat32 --scenario cached` | Roda o cenário `cached` nos dois, intercalados | `results/pendrive/cached/raw/<fs>/run-NNN.txt` e `run-NNN.meta.json` |
 | `python analyze_results.py` | Valida as rodadas de cada bancada e cenário, agrega e desenha | em `results/<bancada>/<cenário>/`: `summary.csv`, `comparison.csv`, `figures/teste-<n>.png`, `figures/razao.png` |
 | `python -m pytest` | Roda os testes | resultado no terminal |
-| `python scripts/build_pdf.py` | Gera os PDFs dos textos e dos slides (roda no Windows, ou onde houver Chrome ou Edge; aceita uma lista de origens) | `docs/*.pdf` |
 | `sudo scripts/filesystems.sh down` | Desmonta os dois sistemas (e solta os loops, na bancada `wsl-loop`) | nenhuma |
 
 No pen drive, cada rodada do `direct` leva de 15,5 a 16 min no FAT32 e de 19 a 20,5 min no ext4 (cerca de 3 h para as 10), e cada rodada do `cached`, de 44 a 92 s; nas imagens loop, cerca de 3,5 min e de 21 a 31 s. O terminal fica parado enquanto o IOzone trabalha, e o processo precisa continuar vivo até o fim: rode num terminal próprio, não em segundo plano. A duração de cada rodada fica no `elapsed_s` do `run-NNN.meta.json`, junto com o horário de início, a linha de comando, o kernel, as opções de montagem, a coluna DIO do loop e o disco (as rodadas 1 a 3 do `direct` da bancada `wsl-loop` são anteriores aos metadados). Nenhuma saída bruta é sobrescrita: uma rodada nova recebe o próximo número livre, então apague à mão as rodadas que não devem entrar na análise. O `analyze_results.py` recusa rodadas que não batem com o plano do cenário naquela bancada (`iozone_bench/plan.py`); se o plano mudar, as rodadas antigas precisam sair de `results/<bancada>/<cenário>/raw/`.
@@ -176,11 +173,10 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 .
 ├── docs/
 │   ├── ENUNCIADO.md        enunciado do trabalho
-│   ├── PARTE1_GFS.md       texto da Parte 1 (e o PDF gerado)
-│   ├── ANALISE_PARTE2.md   análise da Parte 2 (e o PDF gerado)
+│   ├── PARTE1_GFS.pdf      texto da Parte 1
+│   ├── ANALISE_PARTE2.pdf  análise da Parte 2
 │   ├── SLIDES_PARTE*.pdf   apresentações das duas partes
-│   ├── figuras/            figuras do GFS (SVG e PNG)
-│   └── slides/             fonte dos slides em HTML e o estilo comum
+│   └── figuras/            figuras do GFS (SVG e PNG)
 ├── iozone_bench/           pacote: plano, execução, ambiente, validação, análise, estatística e gráficos
 ├── results/
 │   └── <bancada>/            pendrive, pendrive-invertido ou wsl-loop
@@ -190,7 +186,6 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 │           ├── summary.csv     média e desvio por sistema, operação e registro
 │           └── comparison.csv  razão ext4 / FAT32 com intervalo de confiança de 95%
 ├── scripts/
-│   ├── build_pdf.py        gera os PDFs dos textos e dos slides
 │   ├── gfs_figures.py      desenha o gráfico de desempenho do GFS
 │   ├── filesystems.sh      particiona o pen drive (ou cria as imagens), formata, monta e desmonta ext4 e FAT32 (sudo)
 │   └── install_iozone.sh   baixa, confere e compila o IOzone 3.511
@@ -204,8 +199,8 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 ## Documentação
 
 - [Enunciado do trabalho](docs/ENUNCIADO.md)
-- [Parte 1: texto sobre o GFS](docs/PARTE1_GFS.md) ([PDF](docs/PARTE1_GFS.pdf)) e [slides](docs/SLIDES_PARTE1.pdf)
-- [Parte 2: análise dos resultados](docs/ANALISE_PARTE2.md) ([PDF](docs/ANALISE_PARTE2.pdf)) e [slides](docs/SLIDES_PARTE2.pdf)
+- [Parte 1: texto sobre o GFS](docs/PARTE1_GFS.pdf) e [slides](docs/SLIDES_PARTE1.pdf)
+- [Parte 2: análise dos resultados](docs/ANALISE_PARTE2.pdf) e [slides](docs/SLIDES_PARTE2.pdf)
 - [IOzone: site oficial e documentação](https://www.iozone.org/)
 - [The Google File System (Ghemawat, Gobioff e Leung, SOSP 2003)](https://research.google/pubs/the-google-file-system/)
 
