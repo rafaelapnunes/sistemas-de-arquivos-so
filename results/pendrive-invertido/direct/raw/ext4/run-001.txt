@@ -1,0 +1,45 @@
+	Iozone: Performance Test of File I/O
+	        Version $Revision: 3.511 $
+		Compiled for 64 bit mode.
+		Build: linux-AMD64 
+
+	Contributors:William Norcott, Don Capps, Isom Crawford, Kirby Collins
+	             Al Slater, Scott Rhine, Mike Wisner, Ken Goss
+	             Steve Landherr, Brad Smith, Mark Kelly, Dr. Alain CYR,
+	             Randy Dunlap, Mark Montague, Dan Million, Gavin Brebner,
+	             Jean-Marc Zucconi, Jeff Blomberg, Benny Halevy, Dave Boone,
+	             Erik Habbinga, Kris Strecker, Walter Wong, Joshua Root,
+	             Fabrice Bacchella, Zhenghua Xue, Qin Li, Darren Sawyer,
+	             Vangel Bojaxhi, Ben England, Vikentsi Lapa,
+	             Alexey Skidanov, Sudhir Kumar.
+
+	Run began: Sun Dec  6 23:08:16 2026
+
+	File size set to 65536 kB
+	Record Size 4 kB
+	Record Size 64 kB
+	Record Size 1024 kB
+	O_DIRECT feature enabled
+	Excel chart generation enabled
+	Command line used: iozone -i 0 -s 65536k -r 4k -r 64k -r 1024k -I -R -f /mnt/iozone/ext4/iozone.tmp
+	Output is in kBytes/sec
+	Time Resolution = 0.000001 seconds.
+	Processor cache size set to 1024 kBytes.
+	Processor cache line size set to 32 bytes.
+	File stride size set to 17 * record size.
+                                                                    random    random      bkwd     record     stride                                        
+              kB  reclen    write    rewrite      read    reread      read     write      read    rewrite       read    fwrite  frewrite     fread   freread
+           65536       4      1210      1549                                                                                                    
+           65536      64      6054     11345                                                                                                    
+           65536    1024     14988     15050                                                                                                    
+
+iozone test complete.
+Excel output is below:
+
+"Writer report"
+        "4"  "64"  "1024"
+"65536"   1210  6054  14988 
+
+"Re-writer report"
+        "4"  "64"  "1024"
+"65536"   1549  11345  15050 

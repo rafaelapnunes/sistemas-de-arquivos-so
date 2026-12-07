@@ -1,0 +1,7 @@
+operacao,registro_kb,razao,ic95_inf,ic95_sup,difere
+Escrita,4,1.08,0.92,1.26,não
+Escrita,64,3.10,2.19,4.40,sim
+Escrita,1024,3.12,2.63,3.69,sim
+Reescrita,4,0.96,0.87,1.07,não
+Reescrita,64,2.07,1.69,2.54,sim
+Reescrita,1024,1.24,1.16,1.33,sim

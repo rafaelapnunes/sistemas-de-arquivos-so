@@ -1,0 +1,35 @@
+{
+  "filesystem": "fat32",
+  "started_at": "2026-12-07T02:33:59+00:00",
+  "elapsed_s": 67.2,
+  "command": [
+    "iozone",
+    "-i",
+    "0",
+    "-s",
+    "65536k",
+    "-r",
+    "4k",
+    "-r",
+    "64k",
+    "-r",
+    "1024k",
+    "-e",
+    "-R",
+    "-f",
+    "/mnt/iozone/fat32/iozone.tmp"
+  ],
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "mount": {
+    "source": "/dev/sde1",
+    "fstype": "vfat",
+    "options": "rw,relatime,uid=1000,gid=1000,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,errors=remount-ro"
+  },
+  "loop_direct_io": null,
+  "disk": {
+    "disk": "sde",
+    "vendor": "SanDisk",
+    "model": "Cruzer Blade",
+    "usb_speed_mbps": 480
+  }
+}

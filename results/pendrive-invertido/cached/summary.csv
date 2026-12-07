@@ -1,0 +1,13 @@
+sistema_de_arquivos,operacao,registro_kb,rodadas,media_kbps,desvio_kbps
+ext4,Escrita,4,5,6300,25
+ext4,Escrita,64,5,15345,89
+ext4,Escrita,1024,5,15211,181
+ext4,Reescrita,4,5,14462,1203
+ext4,Reescrita,64,5,15315,47
+ext4,Reescrita,1024,5,15464,681
+fat32,Escrita,4,5,3888,74
+fat32,Escrita,64,5,3256,224
+fat32,Escrita,1024,5,5146,186
+fat32,Reescrita,4,5,12159,2341
+fat32,Reescrita,64,5,13423,1336
+fat32,Reescrita,1024,5,13170,1400

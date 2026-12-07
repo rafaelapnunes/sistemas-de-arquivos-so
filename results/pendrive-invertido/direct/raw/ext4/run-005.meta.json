@@ -1,0 +1,35 @@
+{
+  "filesystem": "ext4",
+  "started_at": "2026-12-07T02:24:28+00:00",
+  "elapsed_s": 97.6,
+  "command": [
+    "iozone",
+    "-i",
+    "0",
+    "-s",
+    "65536k",
+    "-r",
+    "4k",
+    "-r",
+    "64k",
+    "-r",
+    "1024k",
+    "-I",
+    "-R",
+    "-f",
+    "/mnt/iozone/ext4/iozone.tmp"
+  ],
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "mount": {
+    "source": "/dev/sde2",
+    "fstype": "ext4",
+    "options": "rw,relatime"
+  },
+  "loop_direct_io": null,
+  "disk": {
+    "disk": "sde",
+    "vendor": "SanDisk",
+    "model": "Cruzer Blade",
+    "usb_speed_mbps": 480
+  }
+}
