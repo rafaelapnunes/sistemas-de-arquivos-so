@@ -37,7 +37,7 @@ O sistema estudado é o **Google File System (GFS)**, descrito por Ghemawat, Gob
 
 | Entrega | Arquivo |
 | --- | --- |
-| Texto (5 páginas, 3 figuras e 2 tabelas) | [docs/PARTE1_GFS.pdf](docs/PARTE1_GFS.pdf) |
+| Texto (5 páginas, 3 figuras e 2 tabelas) | [docs/ANALISE_PARTE_1.pdf](docs/ANALISE_PARTE_1.pdf) |
 | Apresentação (8 slides) | [docs/SLIDES_PARTE1.pdf](docs/SLIDES_PARTE1.pdf) |
 
 As figuras ficam em [docs/figuras/](docs/figuras/): a arquitetura e o fluxo de escrita foram redesenhados em SVG a partir das Figuras 1 e 2 do artigo, e o gráfico dos micro-benchmarks é gerado por [scripts/gfs_figures.py](scripts/gfs_figures.py) com os números da seção 6.1. Todos os números do texto e dos slides vêm do artigo.
@@ -103,7 +103,7 @@ No cenário [`cached`](results/wsl-loop/cached/), a única diferença com interv
 
 | Entrega | Arquivo |
 | --- | --- |
-| Análise dos resultados (10 páginas) | [docs/ANALISE_PARTE2.pdf](docs/ANALISE_PARTE2.pdf) |
+| Análise dos resultados (10 páginas) | [docs/ANALISE_PARTE_2.pdf](docs/ANALISE_PARTE_2.pdf) |
 | Apresentação (12 slides) | [docs/SLIDES_PARTE2.pdf](docs/SLIDES_PARTE2.pdf) |
 
 ## Tecnologias
@@ -173,8 +173,8 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 .
 ├── docs/
 │   ├── ENUNCIADO.md        enunciado do trabalho
-│   ├── PARTE1_GFS.pdf      texto da Parte 1
-│   ├── ANALISE_PARTE2.pdf  análise da Parte 2
+│   ├── ANALISE_PARTE_1.pdf texto da Parte 1
+│   ├── ANALISE_PARTE_2.pdf análise da Parte 2
 │   ├── SLIDES_PARTE*.pdf   apresentações das duas partes
 │   └── figuras/            figuras do GFS (SVG e PNG)
 ├── iozone_bench/           pacote: plano, execução, ambiente, validação, análise, estatística e gráficos
@@ -199,8 +199,8 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 ## Documentação
 
 - [Enunciado do trabalho](docs/ENUNCIADO.md)
-- [Parte 1: texto sobre o GFS](docs/PARTE1_GFS.pdf) e [slides](docs/SLIDES_PARTE1.pdf)
-- [Parte 2: análise dos resultados](docs/ANALISE_PARTE2.pdf) e [slides](docs/SLIDES_PARTE2.pdf)
+- [Parte 1: texto sobre o GFS](docs/ANALISE_PARTE_1.pdf) e [slides](docs/SLIDES_PARTE1.pdf)
+- [Parte 2: análise dos resultados](docs/ANALISE_PARTE_2.pdf) e [slides](docs/SLIDES_PARTE2.pdf)
 - [IOzone: site oficial e documentação](https://www.iozone.org/)
 - [The Google File System (Ghemawat, Gobioff e Leung, SOSP 2003)](https://research.google/pubs/the-google-file-system/)
 
