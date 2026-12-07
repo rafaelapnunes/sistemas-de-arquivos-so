@@ -45,37 +45,52 @@ O objetivo é medir a vazão de E/S de dois sistemas de arquivos com o IOzone, u
 | 1 | leitura e releitura | leitura sequencial intensiva |
 | 2 | leitura e escrita aleatórias | acesso a posições sorteadas do arquivo |
 
-Cada rodada usa um arquivo de 256 MB e três tamanhos de registro (4 KB, 64 KB e 1 MB). A saída do IOzone é em kB/s (linha "Output is in kBytes/sec" de cada saída bruta). Os mesmos testes rodam em dois cenários, que só diferem no uso do cache de páginas:
+Cada rodada usa três tamanhos de registro (4 KB, 64 KB e 1 MB) e um arquivo de 64 MB no pen drive (256 MB na bancada antiga, `wsl-loop`; ver [Abordagem](#abordagem)). A saída do IOzone é em kB/s (linha "Output is in kBytes/sec" de cada saída bruta). Os mesmos testes rodam em dois cenários, que só diferem no uso do cache de páginas:
 
 | Cenário | Opções | O que mede |
 | --- | --- | --- |
-| `direct` | `-I` (O_DIRECT) | o caminho até o disco, sem o cache de páginas; o WSL desta máquina tem 3,7 GiB de RAM, então sem `-I` um arquivo de 256 MB seria lido da memória |
+| `direct` | `-I` (O_DIRECT) | o caminho até o disco, sem o cache de páginas; o WSL desta máquina tem 3,7 GiB de RAM, então sem `-I` o arquivo de teste seria lido da memória |
 | `cached` | `-e` (fsync no tempo) | o uso comum, com cache: a escrita só termina quando o `fsync` confirma os dados no disco, que é onde journaling e alocação pesam; leitura e releitura vêm do cache |
 
 ## Abordagem
 
-Os dois sistemas de arquivos ficam em imagens de 2 GiB do mesmo tamanho, criadas no mesmo disco do WSL 2 e montadas como dispositivos loop com O_DIRECT, de modo que só o sistema de arquivos muda entre as medições: o disco, o kernel e o cache são os mesmos. Um script em Python roda o IOzone, valida cada saída antes de aceitá-la e grava a saída bruta; outro agrega as repetições e gera as tabelas e os gráficos.
+Os dois sistemas de arquivos ficam em duas partições de 2 GiB do mesmo pen drive USB (SanDisk Cruzer Blade de 16 GB, ligado em USB 2.0 a 480 Mbit/s), passado do Windows ao WSL 2 pelo usbipd-win e montado direto no Linux, de modo que só o sistema de arquivos muda entre as medições: o disco, o kernel e o cache são os mesmos. Essa é a bancada `pendrive`. As medições anteriores, com os dois sistemas em imagens loop de 2 GiB no disco virtual do WSL (um SSD NVMe), ficaram como bancada `wsl-loop` para comparação. Um script em Python roda o IOzone, valida cada saída antes de aceitá-la e grava a saída bruta; outro agrega as repetições e gera as tabelas e os gráficos.
+
+| Bancada | Onde ficam ext4 e FAT32 | Arquivo de teste | Resultados |
+| --- | --- | --- | --- |
+| `pendrive` | partições 1 (ext4) e 2 (FAT32) do pen drive, montadas direto | 64 MB | [`results/pendrive/`](results/pendrive/) |
+| `wsl-loop` | imagens loop com O_DIRECT no disco virtual do WSL | 256 MB | [`results/wsl-loop/`](results/wsl-loop/) |
 
 | Camada | Módulo | O que faz |
 | --- | --- | --- |
-| Plano | [`iozone_bench/plan.py`](iozone_bench/plan.py) | Testes, tamanhos, O_DIRECT, fsync, repetições, os cenários e o registro dos sistemas de arquivos (pontos de montagem) |
-| Execução | [`iozone_bench/runner.py`](iozone_bench/runner.py) | Monta a linha de comando, intercala os sistemas, exige o ponto de montagem e grava `results/<cenário>/raw/<fs>/run-NNN.txt` sem sobrescrever |
-| Ambiente da rodada | [`iozone_bench/environment.py`](iozone_bench/environment.py) | Lê kernel, montagem e o modo DIO do loop para o `run-NNN.meta.json` |
+| Plano | [`iozone_bench/plan.py`](iozone_bench/plan.py) | Testes, tamanhos, O_DIRECT, fsync, repetições, os cenários, as bancadas (com o tamanho do arquivo de cada uma) e o registro dos sistemas de arquivos (pontos de montagem) |
+| Execução | [`iozone_bench/runner.py`](iozone_bench/runner.py) | Monta a linha de comando, intercala os sistemas, exige o ponto de montagem, confere se ele vem de uma partição ou de um loop conforme a bancada e grava `results/<bancada>/<cenário>/raw/<fs>/run-NNN.txt` sem sobrescrever |
+| Ambiente da rodada | [`iozone_bench/environment.py`](iozone_bench/environment.py) | Lê kernel, montagem, o modo DIO do loop e o disco (fabricante, modelo e velocidade USB) para o `run-NNN.meta.json` |
 | Validação | [`iozone_bench/parser.py`](iozone_bench/parser.py) | Lê a saída do `-R` e confere unidade, O_DIRECT e fsync contra o plano, combinações do plano e a concordância entre a tabela legível e o bloco Excel |
 | Análise | [`iozone_bench/analysis.py`](iozone_bench/analysis.py) | Média e desvio padrão por combinação e razão ext4 / FAT32 |
 | Estatística | [`iozone_bench/stats.py`](iozone_bench/stats.py) | Intervalo de confiança de 95% da razão (Welch sobre o log da razão) |
 | Gráficos | [`iozone_bench/plots.py`](iozone_bench/plots.py) | Uma figura por teste (barras com eixo log, mostra o efeito do registro) e a figura da razão com intervalo (mostra a diferença entre os sistemas) |
-| Ambiente | [`scripts/filesystems.sh`](scripts/filesystems.sh), [`scripts/install_iozone.sh`](scripts/install_iozone.sh) | Cria e monta as imagens; baixa, confere o SHA-256 e compila o IOzone |
+| Ambiente | [`scripts/filesystems.sh`](scripts/filesystems.sh), [`scripts/install_iozone.sh`](scripts/install_iozone.sh) | Particiona e formata o pen drive (ou cria as imagens) e monta os dois sistemas; baixa, confere o SHA-256 e compila o IOzone |
 
-Decisões que afetam os números: cada `scripts/filesystems.sh up` recria as duas imagens pré-alocadas, e o ext4 é formatado sem inicialização preguiçosa, para não haver escrita em segundo plano durante a medição. As rodadas são intercaladas (ext4, FAT32, ext4, ...) para que variações do host ao longo do tempo não favoreçam um dos dois; são 5 por sistema e cenário. Uma diferença entre os dois só é tratada como real quando o intervalo de confiança de 95% da razão não contém 1 (coluna `difere` do `comparison.csv`). Uma saída que falha na validação é guardada como `run-NNN.invalid.txt` e fica fora da análise. No FAT32, a primeira escrita do arquivo não é direta mesmo com `-I`: o `fat_direct_IO` do kernel (`fs/fat/inode.c`) devolve 0 quando a escrita aumenta o arquivo, e o kernel completa a operação pelo cache; reescrita e escrita aleatória, sobre o arquivo já existente, são diretas.
+Decisões que afetam os números: cada `scripts/filesystems.sh up pendrive` apaga o pen drive e recria as duas partições, alinhadas a 4 MiB (tamanho comum do bloco de apagamento da flash), e cada `up loop` recria as duas imagens pré-alocadas; nos dois casos o ext4 é formatado sem inicialização preguiçosa, para não haver escrita em segundo plano durante a medição. No pen drive o arquivo de teste é de 64 MB porque a escrita aleatória dele fica entre 0,1 e 0,3 MiB/s: com 256 MB uma rodada do `direct` passaria de uma hora, e o tamanho não decide se o cache entra na medida: o O_DIRECT já o tira do caminho e, no `cached`, os dois tamanhos cabem na RAM. As rodadas são intercaladas (ext4, FAT32, ext4, ...) para que variações do host ao longo do tempo não favoreçam um dos dois; são 5 por sistema e cenário. Uma diferença entre os dois só é tratada como real quando o intervalo de confiança de 95% da razão não contém 1 (coluna `difere` do `comparison.csv`). Uma saída que falha na validação é guardada como `run-NNN.invalid.txt` e fica fora da análise. No FAT32, a primeira escrita do arquivo não é direta mesmo com `-I`: o `fat_direct_IO` do kernel (`fs/fat/inode.c`) devolve 0 quando a escrita aumenta o arquivo, e o kernel completa a operação pelo cache; reescrita e escrita aleatória, sobre o arquivo já existente, são diretas.
 
 ## Base implementada
 
-O código da Parte 2 está pronto e testado: 67 testes passam (`pytest`, cerca de 10 s), com duas saídas reais do IOzone em [`tests/fixtures/`](tests/fixtures/) (uma por cenário) como menor caso conhecido. Os dois cenários têm 5 rodadas válidas por sistema de arquivos, intercaladas, com tabelas em `results/<cenário>/summary.csv` e `comparison.csv` e figuras em `results/<cenário>/figures/`.
+O código da Parte 2 está pronto e testado: 80 testes passam (`pytest`, cerca de 3 s), com duas saídas reais do IOzone em [`tests/fixtures/`](tests/fixtures/) (uma por cenário) como menor caso conhecido. As duas bancadas têm, em cada cenário, 5 rodadas válidas por sistema de arquivos, intercaladas, com tabelas em `results/<bancada>/<cenário>/summary.csv` e `comparison.csv` e figuras em `results/<bancada>/<cenário>/figures/`. No SSD o sistema de arquivos quase não muda a vazão (1 das 18 razões ext4 / FAT32 com intervalo de 95% sem o 1, em cada cenário); no pen drive ele muda: 8 de 18 no `direct` e 15 de 18 no `cached`.
 
-No cenário [`direct`](results/direct/), o tamanho do registro pesa muito mais que o sistema de arquivos (leitura sequencial de 600 a 640 MiB/s com 1 MB nos dois, contra 15 a 16 MiB/s com 4 KB), e só 1 das 18 razões ext4 / FAT32 tem intervalo de 95% sem o 1: a leitura aleatória com 4 KB, 0,91 (0,825 a 0,998), no limite e a favor do FAT32. As rodadas 1 a 3 e 4 e 5 vêm de duas montagens diferentes das imagens; na segunda, a escrita de um arquivo novo com 64 KB e 1 MB caiu de 57 a 118 MiB/s para 26 a 33 MiB/s nos dois sistemas ao mesmo tempo, o que alarga os intervalos da escrita mas não favorece nenhum dos dois, porque as rodadas são intercaladas.
+### Pen drive
 
-No cenário [`cached`](results/cached/), a única diferença com intervalo sem o 1 é a escrita de um arquivo novo com 4 KB: 108 MiB/s no ext4 contra 67 MiB/s no FAT32, razão 1,60 (1,06 a 2,42); com 1 MB a razão é 1,36 (0,96 a 1,92). Na reescrita, sobre blocos já alocados, os dois empatam (razões de 0,88 a 1,01). As leituras (sequenciais e aleatórias) vêm do cache de páginas, com médias entre 2,4 e 6 GiB/s, variação alta e nenhuma diferença significativa entre os sistemas.
+No cenário [`direct`](results/pendrive/direct/), as leituras empatam e quem limita é o USB 2.0: de 15 a 18 MiB/s com 64 KB e 1 MB e 3,7 MiB/s com 4 KB nos dois sistemas (a única razão fora do 1 é a leitura com 1 MB, 0,94, de 0,89 a 0,99, a favor do FAT32). Na escrita sequencial com 64 KB e 1 MB o ext4 é cerca de duas vezes mais rápido: escrita de 7,0 e 9,7 MiB/s contra 3,7 e 4,8 MiB/s (razões 1,91 e 2,00) e reescrita de 12,3 e 14,5 MiB/s contra 6,6 e 6,5 MiB/s (razões 1,85, de 1,73 a 1,98, e 2,25, de 2,14 a 2,37); com 4 KB os dois empatam. A escrita aleatória é a operação mais lenta do pen drive, e com 64 KB é mais lenta que com 4 KB nos dois sistemas (0,11 e 0,14 MiB/s contra 0,17 e 0,28 MiB/s), o que mostra o custo de cada escrita fora de ordem para o controlador da flash. Nela o FAT32 vence com registros pequenos (razões 0,61 com 4 KB e 0,79 com 64 KB) e o ext4 com 1 MB (1,14; 2,0 contra 1,7 MiB/s).
+
+No cenário [`cached`](results/pendrive/cached/), a escrita de um arquivo novo, contada até o `fsync`, é onde a diferença é maior: 15,1 MiB/s no ext4 com 64 KB e 1 MB contra 3,5 e 5,2 MiB/s no FAT32 (razões 4,33, de 3,39 a 5,53, e 2,90, de 2,64 a 3,18), e 6,0 contra 3,2 MiB/s com 4 KB (1,86). Na reescrita, sem alocação, a vantagem do ext4 cai para 1,44 a 1,83 (com 4 KB não é significativa), e na escrita aleatória para cerca de 1,1: as duas ficam perto da escrita sequencial (de 12,7 a 15,2 MiB/s) porque o cache junta as páginas sujas e o `fsync` as grava em ordem. As leituras vêm do cache de páginas (de 4,2 a 10,9 GiB/s) e as diferenças nelas, embora significativas, falam do caminho do kernel na memória, não do pen drive.
+
+Ressalvas. As partições não trocam de lugar entre as rodadas: o ext4 está sempre no início do pen drive e o FAT32 2 GiB adiante, e controladores de flash baratos podem tratar regiões diferentes de forma diferente; trocar a ordem das partições e repetir a escrita sequencial separaria esse efeito do sistema de arquivos. A rodada 5 do `direct` foi feita cerca de duas horas depois da 4, depois de o pen drive voltar ao Windows e ser remontado sem formatar; a escrita com 1 MB do ext4 nela (14,7 MiB/s, contra 7,8 a 8,8 MiB/s nas outras) é o que alarga o intervalo dessa razão.
+
+### SSD (imagens loop no WSL)
+
+No cenário [`direct`](results/wsl-loop/direct/), o tamanho do registro pesa muito mais que o sistema de arquivos (leitura sequencial de 600 a 640 MiB/s com 1 MB nos dois, contra 15 a 16 MiB/s com 4 KB), e só 1 das 18 razões ext4 / FAT32 tem intervalo de 95% sem o 1: a leitura aleatória com 4 KB, 0,91 (0,825 a 0,998), no limite e a favor do FAT32. As rodadas 1 a 3 e 4 e 5 vêm de duas montagens diferentes das imagens; na segunda, a escrita de um arquivo novo com 64 KB e 1 MB caiu de 57 a 118 MiB/s para 26 a 33 MiB/s nos dois sistemas ao mesmo tempo, o que alarga os intervalos da escrita mas não favorece nenhum dos dois, porque as rodadas são intercaladas.
+
+No cenário [`cached`](results/wsl-loop/cached/), a única diferença com intervalo sem o 1 é a escrita de um arquivo novo com 4 KB: 108 MiB/s no ext4 contra 67 MiB/s no FAT32, razão 1,60 (1,06 a 2,42); com 1 MB a razão é 1,36 (0,96 a 1,92). Na reescrita, sobre blocos já alocados, os dois empatam (razões de 0,88 a 1,01). As leituras (sequenciais e aleatórias) vêm do cache de páginas, com médias entre 2,4 e 6 GiB/s, variação alta e nenhuma diferença significativa entre os sistemas.
 
 Em desenvolvimento: o texto e a apresentação sobre o GFS (Parte 1) e a análise escrita dos resultados da Parte 2.
 
@@ -84,16 +99,17 @@ Em desenvolvimento: o texto e a apresentação sobre o GFS (Parte 1) e a anális
 | Parte | Tecnologias | Uso no projeto |
 | --- | --- | --- |
 | Linguagem | **Python 3.13** | Execução, validação, análise e gráficos. Configuração em [.python-version](.python-version). |
-| Gráficos | **matplotlib 3.11.2** | Figuras de `results/<cenário>/figures/`. Versão em [requirements.txt](requirements.txt). |
+| Gráficos | **matplotlib 3.11.2** | Figuras de `results/<bancada>/<cenário>/figures/`. Versão em [requirements.txt](requirements.txt). |
 | Testes | **pytest 9.2.0** | Testes de `tests/`. Versão em [requirements.txt](requirements.txt); configuração em [pytest.ini](pytest.ini). |
 | Benchmark | **IOzone 3.511** | Medição de E/S, compilado do código-fonte oficial pelo [scripts/install_iozone.sh](scripts/install_iozone.sh). |
-| Ambiente | **WSL 2 com Debian 13**, **dosfstools** | Linux onde rodam o IOzone e as imagens ext4 e FAT32 (`mkfs.vfat` vem do dosfstools). |
+| Ambiente | **WSL 2 com Debian 13**, **dosfstools** | Linux onde rodam o IOzone e os sistemas ext4 e FAT32 (`mkfs.vfat` vem do dosfstools). |
+| Pen drive | **usbipd-win 5.3.0** | Passa o pen drive USB do Windows para o WSL 2, que o vê como um disco comum (`/dev/sdX`). |
 
 As dependências Python estão em [requirements.txt](requirements.txt); o resto da biblioteca usada é a padrão.
 
 ## Como executar
 
-Pré-requisitos: Windows com WSL 2 e Debian, Python 3.13 no Debian, `gcc`, `make` e `curl`. Todos os comandos rodam **dentro do WSL**, a partir da raiz do repositório.
+Pré-requisitos: Windows com WSL 2 e Debian, Python 3.13 no Debian, `gcc`, `make` e `curl`, e um pen drive que pode ser apagado. Os comandos de Python e do `filesystems.sh` rodam **dentro do WSL**, a partir da raiz do repositório.
 
 ```sh
 python3 -m venv .venv
@@ -101,20 +117,43 @@ source .venv/bin/activate
 pip install -r requirements.txt
 scripts/install_iozone.sh
 sudo apt install dosfstools
-sudo scripts/filesystems.sh up
 ```
 
-O `install_iozone.sh` instala o executável em `~/.local/bin/iozone`; se essa pasta não estiver no PATH, aponte a variável `IOZONE` para ele ou use a opção `--iozone` do `run_benchmark.py`. No fim do `filesystems.sh up`, a coluna DIO do `losetup` deve mostrar `1` nas duas imagens.
+O `install_iozone.sh` instala o executável em `~/.local/bin/iozone`; se essa pasta não estiver no PATH, aponte a variável `IOZONE` para ele ou use a opção `--iozone` do `run_benchmark.py`.
+
+Para passar o pen drive ao WSL, instale o usbipd-win e compartilhe o pen drive, num PowerShell **como administrador** (o `BUSID` é o da linha do pen drive no `usbipd list`, ex.: `2-2`):
+
+```powershell
+winget install --exact dorssel.usbipd-win
+usbipd list
+usbipd bind --busid <BUSID>
+```
+
+Depois, num PowerShell comum, ligue o pen drive ao WSL (ele some do Windows enquanto estiver ligado) e, dentro do WSL, ache o disco e prepare as partições:
+
+```powershell
+usbipd attach --wsl --busid <BUSID>
+```
+
+```sh
+sudo modprobe usb-storage
+lsblk -o NAME,TRAN,SIZE,MODEL
+sudo scripts/filesystems.sh up pendrive /dev/sdX
+```
+
+O `up pendrive` **apaga o pen drive inteiro**: ele só aceita um disco USB sem nada montado e pede que o nome do disco seja digitado para confirmar. Quando o WSL fica ocioso ele desliga, e o pen drive volta ao Windows; para continuar sem apagar o que já foi medido, repita o `usbipd attach` e rode `sudo scripts/filesystems.sh mount pendrive /dev/sdX`, que só remonta as partições. O Windows pode criar uma pasta `System Volume Information` na partição FAT32 enquanto o pen drive estiver com ele; vale apagá-la antes de continuar. Para medir a bancada antiga, use `sudo scripts/filesystems.sh up loop` (a coluna DIO do `losetup` deve mostrar `1` nas duas imagens) e `--testbed wsl-loop` nos comandos abaixo.
 
 | Comando | O que faz | Saída |
 | --- | --- | --- |
-| `python run_benchmark.py ext4 fat32` | Roda o cenário `direct` nos dois, intercalados (5 rodadas por sistema; `--repetitions N` muda) | `results/direct/raw/<fs>/run-NNN.txt` e `run-NNN.meta.json` |
-| `python run_benchmark.py ext4 fat32 --scenario cached` | Roda o cenário `cached` nos dois, intercalados | `results/cached/raw/<fs>/run-NNN.txt` e `run-NNN.meta.json` |
-| `python analyze_results.py` | Valida as rodadas de cada cenário, agrega e desenha | em `results/<cenário>/`: `summary.csv`, `comparison.csv`, `figures/teste-<n>.png`, `figures/razao.png` |
+| `python run_benchmark.py ext4 fat32` | Roda o cenário `direct` no pen drive, nos dois sistemas, intercalados (5 rodadas por sistema; `--repetitions N` muda) | `results/pendrive/direct/raw/<fs>/run-NNN.txt` e `run-NNN.meta.json` |
+| `python run_benchmark.py ext4 fat32 --scenario cached` | Roda o cenário `cached` nos dois, intercalados | `results/pendrive/cached/raw/<fs>/run-NNN.txt` e `run-NNN.meta.json` |
+| `python analyze_results.py` | Valida as rodadas de cada bancada e cenário, agrega e desenha | em `results/<bancada>/<cenário>/`: `summary.csv`, `comparison.csv`, `figures/teste-<n>.png`, `figures/razao.png` |
 | `python -m pytest` | Roda os testes | resultado no terminal |
-| `sudo scripts/filesystems.sh down` | Desmonta as imagens | nenhuma |
+| `sudo scripts/filesystems.sh down` | Desmonta os dois sistemas (e solta os loops, na bancada `wsl-loop`) | nenhuma |
 
-Cada rodada do cenário `direct` leva cerca de 3,5 min (de 197 a 212 s nas rodadas 4 e 5) e cada rodada do `cached`, de 21 a 31 s; o terminal fica parado enquanto o IOzone trabalha. A duração de cada rodada fica no `elapsed_s` do `run-NNN.meta.json`, junto com o horário de início, a linha de comando, o kernel, as opções de montagem e a coluna DIO do loop (as rodadas 1 a 3 do `direct` são anteriores aos metadados). Nenhuma saída bruta é sobrescrita: uma rodada nova recebe o próximo número livre, então apague à mão as rodadas que não devem entrar na análise. O `analyze_results.py` recusa rodadas que não batem com o plano do cenário em `iozone_bench/plan.py`; se o plano mudar, as rodadas antigas precisam sair de `results/<cenário>/raw/`.
+No pen drive, cada rodada do `direct` leva de 15,5 a 16 min no FAT32 e de 19 a 20,5 min no ext4 (cerca de 3 h para as 10), e cada rodada do `cached`, de 44 a 92 s; nas imagens loop, cerca de 3,5 min e de 21 a 31 s. O terminal fica parado enquanto o IOzone trabalha, e o processo precisa continuar vivo até o fim: rode num terminal próprio, não em segundo plano. A duração de cada rodada fica no `elapsed_s` do `run-NNN.meta.json`, junto com o horário de início, a linha de comando, o kernel, as opções de montagem, a coluna DIO do loop e o disco (as rodadas 1 a 3 do `direct` da bancada `wsl-loop` são anteriores aos metadados). Nenhuma saída bruta é sobrescrita: uma rodada nova recebe o próximo número livre, então apague à mão as rodadas que não devem entrar na análise. O `analyze_results.py` recusa rodadas que não batem com o plano do cenário naquela bancada (`iozone_bench/plan.py`); se o plano mudar, as rodadas antigas precisam sair de `results/<bancada>/<cenário>/raw/`.
+
+Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no WSL, `usbipd detach --busid <BUSID>` e `usbipd unbind --busid <BUSID>` (como administrador) no Windows e, no Gerenciamento de Disco, excluir as duas partições e criar um volume FAT32 no espaço livre.
 
 ### Estrutura do repositório
 
@@ -124,13 +163,14 @@ Cada rodada do cenário `direct` leva cerca de 3,5 min (de 197 a 212 s nas rodad
 │   └── ENUNCIADO.md        enunciado do trabalho
 ├── iozone_bench/           pacote: plano, execução, ambiente, validação, análise, estatística e gráficos
 ├── results/
-│   └── <cenário>/          direct ou cached
-│       ├── raw/<fs>/       saídas brutas (run-NNN.txt) e metadados (run-NNN.meta.json), nunca sobrescritos
-│       ├── figures/        teste-<n>.png e razao.png, gerados pelo analyze_results.py
-│       ├── summary.csv     média e desvio por sistema, operação e registro
-│       └── comparison.csv  razão ext4 / FAT32 com intervalo de confiança de 95%
+│   └── <bancada>/            pendrive ou wsl-loop
+│       └── <cenário>/        direct ou cached
+│           ├── raw/<fs>/       saídas brutas (run-NNN.txt) e metadados (run-NNN.meta.json), nunca sobrescritos
+│           ├── figures/        teste-<n>.png e razao.png, gerados pelo analyze_results.py
+│           ├── summary.csv     média e desvio por sistema, operação e registro
+│           └── comparison.csv  razão ext4 / FAT32 com intervalo de confiança de 95%
 ├── scripts/
-│   ├── filesystems.sh      cria, monta e desmonta as imagens ext4 e FAT32 (sudo)
+│   ├── filesystems.sh      particiona o pen drive (ou cria as imagens), formata, monta e desmonta ext4 e FAT32 (sudo)
 │   └── install_iozone.sh   baixa, confere e compila o IOzone 3.511
 ├── tests/                  testes e a saída real do IOzone usada como fixture
 ├── analyze_results.py      agrega as rodadas e gera tabelas e gráficos
