@@ -13,7 +13,7 @@ O enunciado pede a avaliação de desempenho de E/S de dois sistemas de arquivos
 | Consistência | journal de metadados (modo ordered) | nenhuma; uma queda pode deixar a FAT inconsistente |
 | Metadados e permissões | inodes, dono, permissões, datas com nanossegundos | entrada de diretório de 32 bytes, sem dono nem permissões; arquivo de no máximo 4 GiB |
 
-Foram usados os três primeiros testes do IOzone, que geram seis relatórios:
+O IOzone é um benchmark de sistemas de arquivos que cria um arquivo de teste, executa sobre ele uma sequência de operações de E/S escolhidas por parâmetro e informa a vazão de cada uma. Foram usados os três primeiros testes do IOzone, que geram seis relatórios:
 
 | Teste (`-i`) | Relatórios | O que mede |
 | --- | --- | --- |
@@ -41,9 +41,18 @@ O arquivo é menor no pen drive porque a escrita aleatória dele fica entre 0,1 
 
 **Repetições e ordem:** 5 rodadas por sistema de arquivos, bancada e cenário, intercaladas (ext4, FAT32, ext4, ...), para que variações do computador ao longo do tempo afetem os dois igualmente. Cada `filesystems.sh up` formata os dois sistemas do zero, e o ext4 é criado sem inicialização preguiçosa, para não escrever em segundo plano durante a medição. No pen drive, as 20 rodadas levaram cerca de 3 h 15 min: de 15,5 a 20,5 min cada uma no `direct` e de 44 a 92 s no `cached`.
 
+**Linha de comando.** Cada rodada executa exatamente uma destas linhas (registradas também no `run-NNN.meta.json`), com o arquivo de teste dentro do sistema de arquivos avaliado (`/mnt/iozone/ext4` ou `/mnt/iozone/fat32`):
+
+| Cenário | Comando |
+| --- | --- |
+| `direct` | `iozone -i 0 -i 1 -i 2 -s 65536k -r 4k -r 64k -r 1024k -I -R -f /mnt/iozone/<fs>/iozone.tmp` |
+| `cached` | `iozone -i 0 -i 1 -i 2 -s 65536k -r 4k -r 64k -r 1024k -e -R -f /mnt/iozone/<fs>/iozone.tmp` |
+
+As opções são: `-i` escolhe os testes (0, 1 e 2), `-s` o tamanho do arquivo (64 MB no pen drive; `262144k` no SSD), `-r` cada tamanho de registro, `-I` liga o O_DIRECT, `-e` inclui o `fsync` (e o `fflush`) no tempo, `-R` gera o relatório em formato de planilha, que o script usa para conferir a tabela legível, e `-f` indica o arquivo de teste.
+
 **Validação:** cada saída do IOzone é conferida antes de ser aceita: unidade, uso ou não de O_DIRECT e de `fsync`, todas as combinações do plano presentes, e a tabela legível batendo com o bloco de números do `-R`. Junto de cada saída fica um `run-NNN.meta.json` com horário, duração, linha de comando, kernel, opções de montagem e o disco usado.
 
-**Estatística:** para cada operação e registro, a comparação é a razão entre as médias, ext4 / FAT32 (acima de 1, o ext4 é mais rápido). O intervalo de confiança de 95% vem do teste de Welch sobre o logaritmo da razão. Uma diferença só é considerada real quando o intervalo não contém 1; nas tabelas, esses casos estão em **negrito**. A vazão é dada em MiB/s ou GiB/s: o IOzone informa kB/s, que na prática são KiB/s.
+**Estatística:** para cada operação e registro, a comparação é a razão entre as médias, ext4 / FAT32 (acima de 1, o ext4 é mais rápido). O intervalo de confiança de 95% vem do teste de Welch sobre o logaritmo da razão. Uma diferença só é considerada real quando o intervalo não contém 1; nas tabelas, esses casos estão em **negrito**. Os limites têm duas casas decimais, exceto quando ficam a menos de 0,005 de 1: aí aparecem com três (ex.: 1,004), para não parecerem iguais a 1. A vazão é dada em MiB/s ou GiB/s: o IOzone informa kB/s, que na prática são KiB/s.
 
 ## 3. Resultados no pen drive
 
@@ -101,7 +110,7 @@ Figuras: [escrita](../results/pendrive/direct/figures/teste-0.png), [leitura](..
 | Leitura aleatória | 4 KB | 5,4 ± 0,3 GiB/s | 4,2 ± 0,1 GiB/s | **1,30 (1,22 a 1,39)** |
 | Leitura aleatória | 64 KB | 10,9 ± 0,4 GiB/s | 6,5 ± 0,3 GiB/s | **1,69 (1,60 a 1,78)** |
 | Leitura aleatória | 1 MB | 8,8 ± 0,3 GiB/s | 5,4 ± 0,1 GiB/s | **1,64 (1,57 a 1,71)** |
-| Escrita aleatória | 4 KB | 14,2 ± 1,3 MiB/s | 12,7 ± 0,4 MiB/s | **1,12 (1,00 a 1,25)** |
+| Escrita aleatória | 4 KB | 14,2 ± 1,3 MiB/s | 12,7 ± 0,4 MiB/s | **1,12 (1,004 a 1,25)** |
 | Escrita aleatória | 64 KB | 15,2 ± 0,2 MiB/s | 13,7 ± 1,0 MiB/s | **1,11 (1,01 a 1,21)** |
 | Escrita aleatória | 1 MB | 15,2 ± 0,2 MiB/s | 13,8 ± 0,9 MiB/s | **1,10 (1,02 a 1,19)** |
 
@@ -119,7 +128,7 @@ Figuras: [escrita](../results/pendrive/cached/figures/teste-0.png), [leitura](..
 
 ## 4. Comparação com o SSD (bancada `wsl-loop`)
 
-No SSD, o sistema de arquivos quase não muda a vazão: só 1 das 18 razões tem intervalo sem o 1 em cada cenário. No `direct` é a leitura aleatória com 4 KB, 0,91 (0,82 a 1,00), no limite; no `cached`, a escrita de arquivo novo com 4 KB, 1,60 (1,06 a 2,42). As tabelas completas estão no [apêndice](#apêndice-resultados-no-ssd).
+No SSD, o sistema de arquivos quase não muda a vazão: só 1 das 18 razões tem intervalo sem o 1 em cada cenário. No `direct` é a leitura aleatória com 4 KB, 0,91 (0,825 a 0,998), no limite; no `cached`, a escrita de arquivo novo com 4 KB, 1,60 (1,06 a 2,42). As tabelas completas estão no [apêndice](#apêndice-resultados-no-ssd).
 
 | Medida (`direct`) | Pen drive | SSD | SSD / pen drive |
 | --- | --- | --- | --- |
@@ -167,7 +176,7 @@ Para quem grava muitos dados em mídia flash simples, o ext4 rendeu mais. Mesmo 
 | Releitura | 4 KB | 14,7 ± 3,1 MiB/s | 14,9 ± 4,1 MiB/s | 0,98 (0,68 a 1,41) |
 | Releitura | 64 KB | 86,0 ± 4,0 MiB/s | 135,4 ± 51,6 MiB/s | 0,64 (0,40 a 1,02) |
 | Releitura | 1 MB | 604,3 ± 67,8 MiB/s | 643,4 ± 44,0 MiB/s | 0,94 (0,82 a 1,08) |
-| Leitura aleatória | 4 KB | 6,0 ± 0,2 MiB/s | 6,6 ± 0,5 MiB/s | **0,91 (0,82 a 1,00)** |
+| Leitura aleatória | 4 KB | 6,0 ± 0,2 MiB/s | 6,6 ± 0,5 MiB/s | **0,91 (0,825 a 0,998)** |
 | Leitura aleatória | 64 KB | 80,3 ± 4,9 MiB/s | 82,5 ± 5,9 MiB/s | 0,97 (0,88 a 1,07) |
 | Leitura aleatória | 1 MB | 480,7 ± 17,3 MiB/s | 511,4 ± 92,1 MiB/s | 0,94 (0,75 a 1,17) |
 | Escrita aleatória | 4 KB | 11,8 ± 2,2 MiB/s | 11,2 ± 2,5 MiB/s | 1,05 (0,77 a 1,41) |
