@@ -68,7 +68,7 @@ Os dois sistemas de arquivos ficam em duas partições de 2 GiB do mesmo pen dri
 | --- | --- | --- | --- |
 | `pendrive` | partições 1 (ext4) e 2 (FAT32) do pen drive, montadas direto | 64 MB | [`results/pendrive/`](results/pendrive/) |
 | `wsl-loop` | imagens loop com O_DIRECT no disco virtual do WSL | 256 MB | [`results/wsl-loop/`](results/wsl-loop/) |
-| `pendrive-invertido` (controle) | partições 1 (FAT32) e 2 (ext4) do pen drive, só o teste de escrita (`-i 0`) | 64 MB | `results/pendrive-invertido/` |
+| `pendrive-invertido` (controle) | partições 1 (FAT32) e 2 (ext4) do pen drive, só o teste de escrita (`-i 0`) | 64 MB | [`results/pendrive-invertido/`](results/pendrive-invertido/) |
 
 | Camada | Módulo | O que faz |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ Decisões que afetam os números: cada `scripts/filesystems.sh up pendrive` apag
 
 ## Base implementada
 
-O código da Parte 2 está pronto e testado: 81 testes passam (`pytest`, cerca de 3 s), com duas saídas reais do IOzone em [`tests/fixtures/`](tests/fixtures/) (uma por cenário) como menor caso conhecido. As duas bancadas têm, em cada cenário, 5 rodadas válidas por sistema de arquivos, intercaladas, com tabelas em `results/<bancada>/<cenário>/summary.csv` e `comparison.csv` e figuras em `results/<bancada>/<cenário>/figures/`. No SSD o sistema de arquivos quase não muda a vazão (1 das 18 razões ext4 / FAT32 com intervalo de 95% sem o 1, em cada cenário); no pen drive ele muda: 8 de 18 no `direct` e 15 de 18 no `cached`.
+O código da Parte 2 está pronto e testado: 81 testes passam (`pytest`, cerca de 3 s), com duas saídas reais do IOzone em [`tests/fixtures/`](tests/fixtures/) (uma por cenário) como menor caso conhecido. As bancadas `pendrive` e `wsl-loop` têm, em cada cenário, 5 rodadas válidas por sistema de arquivos, intercaladas (a de controle, `pendrive-invertido`, tem o mesmo só para o teste de escrita), com tabelas em `results/<bancada>/<cenário>/summary.csv` e `comparison.csv` e figuras em `results/<bancada>/<cenário>/figures/`. No SSD o sistema de arquivos quase não muda a vazão (1 das 18 razões ext4 / FAT32 com intervalo de 95% sem o 1, em cada cenário); no pen drive ele muda: 8 de 18 no `direct` e 15 de 18 no `cached`.
 
 ### Pen drive
 
@@ -94,7 +94,7 @@ No cenário [`direct`](results/pendrive/direct/), as leituras empatam e quem lim
 
 No cenário [`cached`](results/pendrive/cached/), a escrita de um arquivo novo, contada até o `fsync`, é onde a diferença é maior: 15,1 MiB/s no ext4 com 64 KB e 1 MB contra 3,5 e 5,2 MiB/s no FAT32 (razões 4,33, de 3,39 a 5,53, e 2,90, de 2,64 a 3,18), e 6,0 contra 3,2 MiB/s com 4 KB (1,86). Na reescrita, sem alocação, a vantagem do ext4 cai para 1,44 a 1,83 (com 4 KB não é significativa), e na escrita aleatória para cerca de 1,1: as duas ficam perto da escrita sequencial (de 12,7 a 15,2 MiB/s) porque o cache junta as páginas sujas e o `fsync` as grava em ordem. As leituras vêm do cache de páginas (de 4,2 a 10,9 GiB/s) e as diferenças nelas, embora significativas, falam do caminho do kernel na memória, não do pen drive.
 
-Ressalvas. As partições não trocam de lugar entre as rodadas: o ext4 está sempre no início do pen drive e o FAT32 2 GiB adiante, e controladores de flash baratos podem tratar regiões diferentes de forma diferente; trocar a ordem das partições e repetir a escrita sequencial separaria esse efeito do sistema de arquivos, e é para isso que existe a bancada `pendrive-invertido`. A rodada 5 do `direct` foi feita cerca de duas horas depois da 4, depois de o pen drive voltar ao Windows e ser remontado sem formatar; a escrita com 1 MB do ext4 nela (14,7 MiB/s, contra 7,8 a 8,8 MiB/s nas outras) é o que alarga o intervalo dessa razão.
+Na bancada principal o ext4 está sempre no início do pen drive e o FAT32 2 GiB adiante, e controladores de flash baratos podem tratar regiões diferentes de forma diferente. Por isso o teste de escrita foi repetido com as partições trocadas, na bancada de controle [`pendrive-invertido`](results/pendrive-invertido/) (5 rodadas intercaladas por sistema em cada cenário, com o pen drive formatado de novo). A vantagem do ext4 ao criar um arquivo se manteve: razões de 3,10 e 3,12 sem cache (64 KB e 1 MB) e de 1,62 a 4,71 com cache. Já a da reescrita com 1 MB caiu de 2,25 para 1,24 sem cache e de 1,83 para 1,17 com cache, porque o FAT32 na partição 1 reescreve a 11,8 e 12,9 MiB/s, contra 6,5 e 8,3 MiB/s na partição 2; parte dessa diferença vinha, portanto, da posição. Ressalva: a rodada 5 do `direct` foi feita cerca de duas horas depois da 4, depois de o pen drive voltar ao Windows e ser remontado sem formatar; a escrita com 1 MB do ext4 nela (14,7 MiB/s, contra 7,8 a 8,8 MiB/s nas outras) é o que alarga o intervalo dessa razão.
 
 ### SSD (imagens loop no WSL)
 
@@ -104,8 +104,8 @@ No cenário [`cached`](results/wsl-loop/cached/), a única diferença com interv
 
 | Entrega | Arquivo | Fonte |
 | --- | --- | --- |
-| Análise dos resultados (9 páginas) | [docs/ANALISE_PARTE2.pdf](docs/ANALISE_PARTE2.pdf) | [docs/ANALISE_PARTE2.md](docs/ANALISE_PARTE2.md) |
-| Apresentação (11 slides) | [docs/SLIDES_PARTE2.pdf](docs/SLIDES_PARTE2.pdf) | [docs/slides/parte2.html](docs/slides/parte2.html) |
+| Análise dos resultados (10 páginas) | [docs/ANALISE_PARTE2.pdf](docs/ANALISE_PARTE2.pdf) | [docs/ANALISE_PARTE2.md](docs/ANALISE_PARTE2.md) |
+| Apresentação (12 slides) | [docs/SLIDES_PARTE2.pdf](docs/SLIDES_PARTE2.pdf) | [docs/slides/parte2.html](docs/slides/parte2.html) |
 
 ## Tecnologias
 

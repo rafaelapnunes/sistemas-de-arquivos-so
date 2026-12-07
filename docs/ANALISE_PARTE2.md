@@ -36,10 +36,11 @@ Cada teste roda com três tamanhos de registro (4 KB, 64 KB e 1 MB), em dois cen
 | --- | --- | --- | --- |
 | `pendrive` (principal) | pen drive SanDisk Cruzer Blade de 16 GB, em USB 2.0 (480 Mbit/s), sem cache de escrita, passado ao WSL pelo usbipd-win | partições 1 e 2 do pen drive, alinhadas a 4 MiB, montadas direto | 64 MB |
 | `wsl-loop` (comparação) | SSD NVMe Samsung de 256 GB, através do disco virtual do WSL | imagens de 2 GiB montadas como dispositivos loop com O_DIRECT | 256 MB |
+| `pendrive-invertido` (controle) | o mesmo pen drive, só com o teste de escrita (`-i 0`) | partições trocadas: FAT32 na 1 e ext4 na 2 | 64 MB |
 
 O arquivo é menor no pen drive porque a escrita aleatória dele fica entre 0,1 e 0,3 MiB/s: com 256 MB, uma rodada do `direct` passaria de uma hora. Isso não muda o que é medido. No `direct`, o O_DIRECT já tira o cache do caminho; no `cached`, os dois tamanhos cabem na RAM.
 
-**Repetições e ordem:** 5 rodadas por sistema de arquivos, bancada e cenário, intercaladas (ext4, FAT32, ext4, ...), para que variações do computador ao longo do tempo afetem os dois igualmente. Cada `filesystems.sh up` formata os dois sistemas do zero, e o ext4 é criado sem inicialização preguiçosa, para não escrever em segundo plano durante a medição. No pen drive, as 20 rodadas levaram cerca de 3 h 15 min: de 15,5 a 20,5 min cada uma no `direct` e de 44 a 92 s no `cached`.
+**Repetições e ordem:** 5 rodadas por sistema de arquivos, bancada e cenário, intercaladas (ext4, FAT32, ext4, ...), para que variações do computador ao longo do tempo afetem os dois igualmente. Cada `filesystems.sh up` formata os dois sistemas do zero, e o ext4 é criado sem inicialização preguiçosa, para não escrever em segundo plano durante a medição. No pen drive, as 20 rodadas levaram cerca de 3 h 15 min: de 15,5 a 20,5 min cada uma no `direct` e de 44 a 92 s no `cached`. As 20 rodadas de controle, só com o teste de escrita, levaram cerca de 30 min.
 
 **Linha de comando.** Cada rodada executa exatamente uma destas linhas (registradas também no `run-NNN.meta.json`), com o arquivo de teste dentro do sistema de arquivos avaliado (`/mnt/iozone/ext4` ou `/mnt/iozone/fat32`):
 
@@ -126,6 +127,31 @@ Figuras: [escrita](../results/pendrive/cached/figures/teste-0.png), [leitura](..
 
 **Leituras: medem a memória, não o pen drive.** As leituras vêm do cache, a 4,2 a 10,9 GiB/s, centenas de vezes mais que o pen drive. As diferenças entre os sistemas aqui são grandes e significativas (o ext4 relê 1,4 a 1,9 vez mais rápido, e o FAT32 vence a primeira leitura com 64 KB), mas falam do caminho do kernel na memória: buscar páginas no cache e copiá-las para o programa. Uma explicação possível, não verificada aqui, é que a partir do Linux 6.16 o ext4 guarda arquivos no cache em folios grandes (várias páginas por entrada), o que reduz o trabalho por byte lido, enquanto o FAT32 continua com páginas de 4 KiB.
 
+### 3.3 Controle: partições invertidas (`pendrive-invertido`)
+
+Na bancada principal, o ext4 fica sempre no início do pen drive e o FAT32 2 GiB adiante. Para separar o efeito do sistema de arquivos do efeito da posição, o teste de escrita (`-i 0`) foi repetido com as partições trocadas: o pen drive foi formatado de novo, com o FAT32 na partição 1 e o ext4 na 2, e cada cenário teve outra vez 5 rodadas intercaladas por sistema. A tabela compara as razões ext4 / FAT32 nas duas posições.
+
+| Cenário | Operação | Registro | ext4 na partição 1 (principal) | FAT32 na partição 1 (controle) |
+| --- | --- | --- | --- | --- |
+| `direct` | Escrita | 4 KB | 1,08 (0,98 a 1,18) | 1,08 (0,92 a 1,26) |
+| `direct` | Escrita | 64 KB | **1,91 (1,18 a 3,08)** | **3,10 (2,19 a 4,40)** |
+| `direct` | Escrita | 1 MB | **2,00 (1,39 a 2,88)** | **3,12 (2,63 a 3,69)** |
+| `direct` | Reescrita | 4 KB | 1,03 (0,95 a 1,11) | 0,96 (0,87 a 1,07) |
+| `direct` | Reescrita | 64 KB | **1,85 (1,73 a 1,98)** | **2,07 (1,69 a 2,54)** |
+| `direct` | Reescrita | 1 MB | **2,25 (2,14 a 2,37)** | **1,24 (1,16 a 1,33)** |
+| `cached` | Escrita | 4 KB | **1,86 (1,59 a 2,18)** | **1,62 (1,58 a 1,66)** |
+| `cached` | Escrita | 64 KB | **4,33 (3,39 a 5,53)** | **4,71 (4,33 a 5,13)** |
+| `cached` | Escrita | 1 MB | **2,90 (2,64 a 3,18)** | **2,96 (2,83 a 3,09)** |
+| `cached` | Reescrita | 4 KB | 1,30 (0,93 a 1,83) | 1,19 (0,94 a 1,51) |
+| `cached` | Reescrita | 64 KB | **1,44 (1,01 a 2,04)** | **1,14 (1,01 a 1,29)** |
+| `cached` | Reescrita | 1 MB | **1,83 (1,73 a 1,93)** | **1,17 (1,03 a 1,34)** |
+
+Figuras do controle: [sem cache](../results/pendrive-invertido/direct/figures/teste-0.png) e [com cache](../results/pendrive-invertido/cached/figures/teste-0.png).
+
+**A vantagem do ext4 ao criar arquivos não vem da posição.** Com as partições trocadas, ela se mantém ou cresce: 3,10 e 3,12 sem cache (64 KB e 1 MB) e 4,71 e 2,96 com cache. O FAT32 escreve um arquivo novo na mesma faixa nas duas posições (de 3,2 a 4,8 MiB/s sem cache e de 3,2 a 5,0 MiB/s com cache), e o ext4 chega a cerca de 15 MiB/s também na partição 2 (14,8 MiB/s com 1 MB sem cache, em todas as rodadas). Essa é a diferença mais sólida do trabalho e vem do sistema de arquivos.
+
+**A vantagem na reescrita com 1 MB vem em parte da posição.** Na partição 1, o FAT32 reescreve com 1 MB a 11,8 MiB/s sem cache e a 12,9 MiB/s com cache, contra 6,5 e 8,3 MiB/s na partição 2, enquanto o ext4 fica perto de 15 MiB/s nas duas posições. A razão cai de 2,25 para 1,24 sem cache e de 1,83 para 1,17 com cache, mas continua acima de 1. Com 64 KB sem cache a vantagem do ext4 não muda (2,07), e com cache ela cai de 1,44 para 1,14. Logo, parte da diferença na reescrita medida na bancada principal se deve ao lugar do pen drive em que cada sistema está, e não ao sistema em si; o restante continua a favor do ext4. As rodadas de controle foram feitas em outro dia e com o pen drive formatado de novo, o que também pode contribuir para a mudança.
+
 ## 4. Comparação com o SSD (bancada `wsl-loop`)
 
 No SSD, o sistema de arquivos quase não muda a vazão: só 1 das 18 razões tem intervalo sem o 1 em cada cenário. No `direct` é a leitura aleatória com 4 KB, 0,91 (0,825 a 0,998), no limite; no `cached`, a escrita de arquivo novo com 4 KB, 1,60 (1,06 a 2,42). As tabelas completas estão no [apêndice](#apêndice-resultados-no-ssd).
@@ -145,8 +171,8 @@ Três pontos se destacam:
 
 ## 5. Limitações
 
-- **As partições não trocaram de posição.** No pen drive, o ext4 está sempre no início do dispositivo e o FAT32 2 GiB adiante. Controladores de flash baratos podem tratar regiões diferentes de forma diferente: alguns otimizam justamente o início, onde a FAT costuma ficar. A vantagem do ext4 na escrita direta poderia ter parte dessa origem. O teste que separa os dois efeitos é trocar a ordem das partições e repetir a escrita sequencial.
-- **A causa da diferença na escrita direta não foi identificada.** No `direct`, a reescrita não aloca nada e mesmo assim o FAT32 fica com metade da vazão. Uma verificação à parte, fora do IOzone e não guardada no repositório, mostrou que os dois sistemas mandam ao pen drive pedidos do mesmo tamanho (cerca de 112 KiB). Uma reescrita de 32 MB com `dd` deu vazões próximas (10,9 MiB/s no ext4 e 10,1 MiB/s no FAT32). Então a diferença depende do estado em que a sequência de testes do IOzone deixa o pen drive, ou da posição das partições, e não só do tamanho dos pedidos.
+- **A posição das partições pesa na reescrita.** O controle com as partições trocadas (seção 3.3) mostrou que a escrita de arquivo novo não depende da posição, mas a reescrita do FAT32 com 1 MB é bem mais rápida no início do pen drive. Controladores de flash baratos podem tratar regiões diferentes de forma diferente, e alguns otimizam justamente o início, onde a FAT costuma ficar. O controle só repetiu o teste de escrita; leituras e acesso aleatório não foram medidos com as partições trocadas.
+- **A causa da diferença na reescrita direta só foi identificada em parte.** No `direct`, a reescrita não aloca nada e mesmo assim o FAT32 fica com metade da vazão. Uma verificação à parte, fora do IOzone e não guardada no repositório, mostrou que os dois sistemas mandam ao pen drive pedidos do mesmo tamanho (cerca de 112 KiB). Uma reescrita de 32 MB com `dd` deu vazões próximas (10,9 MiB/s no ext4 e 10,1 MiB/s no FAT32). Então a diferença não vem só do tamanho dos pedidos. O controle da seção 3.3 mostra que, com registros de 1 MB, a posição das partições explica boa parte dela, mas não com 64 KB; o restante pode depender do estado em que a sequência de testes do IOzone deixa o pen drive.
 - **A rodada 5 do `direct` foi feita depois de uma pausa.** O WSL desligou entre as rodadas 4 e 5; o pen drive voltou ao Windows e foi remontado sem formatar, cerca de duas horas depois. Os valores dessa rodada são coerentes com os outros, exceto a escrita de arquivo novo do ext4 com 1 MB, que saiu mais alta e alarga o intervalo dessa razão.
 - **No FAT32, a escrita de arquivo novo não é direta mesmo com `-I`.** No kernel, o `fat_direct_IO` (`fs/fat/inode.c`) recusa O_DIRECT quando a escrita aumenta o arquivo, e a operação é completada pelo cache e gravada em seguida. A reescrita e a escrita aleatória, sobre o arquivo já existente, são diretas. A linha "Escrita" do `direct` compara, portanto, caminhos um pouco diferentes.
 - **Ambiente virtualizado.** O Linux roda no WSL 2, e o pen drive chega a ele por USB/IP (usbipd-win), que encapsula o tráfego USB numa conexão de rede local com o Windows. Esse caminho é o mesmo para os dois sistemas, mas aumenta o custo de cada pedido; as vazões absolutas num Linux nativo seriam um pouco maiores.
@@ -154,7 +180,7 @@ Três pontos se destacam:
 
 ## 6. Conclusão
 
-No SSD, ext4 e FAT32 têm desempenho equivalente em quase todos os testes: o disco é rápido o bastante para que as diferenças de projeto entre os dois não apareçam. No pen drive, as leituras continuam empatadas, mas a escrita separa os dois. O ext4 escreve de 1,9 a 2,3 vezes mais rápido sem cache, e de 2,9 a 4,3 vezes mais rápido ao criar um arquivo com cache e `fsync`, onde a alocação atrasada e os extents produzem gravações sequenciais longas e a alocação cluster a cluster do FAT32 não. O FAT32 só vence na escrita aleatória direta com registros pequenos, uma operação em que os dois ficam abaixo de 0,3 MiB/s.
+No SSD, ext4 e FAT32 têm desempenho equivalente em quase todos os testes: o disco é rápido o bastante para que as diferenças de projeto entre os dois não apareçam. No pen drive, as leituras continuam empatadas, mas a escrita separa os dois. O ext4 escreve de 1,9 a 2,3 vezes mais rápido sem cache, e de 2,9 a 4,3 vezes mais rápido ao criar um arquivo com cache e `fsync`, onde a alocação atrasada e os extents produzem gravações sequenciais longas e a alocação cluster a cluster do FAT32 não. Com as partições trocadas, a vantagem ao criar arquivos se manteve (3,1 vezes sem cache e de 1,6 a 4,7 vezes com cache), enquanto a da reescrita com 1 MB caiu para cerca de 1,2, porque parte dela vinha da posição no pen drive. O FAT32 só vence na escrita aleatória direta com registros pequenos, uma operação em que os dois ficam abaixo de 0,3 MiB/s.
 
 Para quem grava muitos dados em mídia flash simples, o ext4 rendeu mais. Mesmo assim, o FAT32 segue como formato padrão de pen drives porque é lido por praticamente qualquer sistema, não por desempenho. Fora a escolha do sistema de arquivos, dois fatores pesaram tanto quanto ela ou mais: o tamanho do registro (até 5 vezes no pen drive e 40 vezes no SSD, na leitura) e o padrão de acesso (a escrita aleatória direta no pen drive é de 13 a 140 vezes mais lenta que a leitura com o mesmo registro). O cache de páginas esconde boa parte disso, a ponto de transformar uma escrita aleatória numa sequencial.
 

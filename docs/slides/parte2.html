@@ -12,7 +12,7 @@
   <h1>ext4 contra FAT32 com o IOzone</h1>
   <div class="sub">Vazão de E/S de dois sistemas de arquivos num pen drive USB e num SSD</div>
   <div class="meta">Rafaela Pacheco Nunes<br>dezembro de 2026</div>
-  <div class="footer"><span>Análise completa em docs/ANALISE_PARTE2.pdf</span><span>1 / 11</span></div>
+  <div class="footer"><span>Análise completa em docs/ANALISE_PARTE2.pdf</span><span>1 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -37,7 +37,7 @@
       </div>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>2 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>2 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -63,7 +63,7 @@
     </div>
   </div>
   <p style="font-size:16px;margin:16px 0 0 0"><code>iozone -i 0 -i 1 -i 2 -s 65536k -r 4k -r 64k -r 1024k -I|-e -R -f /mnt/iozone/&lt;fs&gt;/iozone.tmp</code></p>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>3 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>3 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -89,7 +89,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>4 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>4 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -106,7 +106,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>5 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>5 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -122,7 +122,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>6 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>6 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -140,7 +140,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>7 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>7 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -161,7 +161,35 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>8 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>8 / 12</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Controle · partições trocadas (pendrive-invertido)</div>
+  <h2>Criar arquivo: vantagem do sistema; reescrita: parte é posição</h2>
+  <div class="content">
+    <div class="col wide">
+      <table>
+        <thead><tr><th>ext4 / FAT32</th><th class="num">ext4 na partição 1</th><th class="num">FAT32 na partição 1</th></tr></thead>
+        <tbody>
+          <tr><td>Escrita 1 MB, direct</td><td class="num">2,00</td><td class="num"><strong>3,12</strong></td></tr>
+          <tr><td>Escrita 64 KB, cached</td><td class="num">4,33</td><td class="num"><strong>4,71</strong></td></tr>
+          <tr><td>Reescrita 64 KB, direct</td><td class="num">1,85</td><td class="num"><strong>2,07</strong></td></tr>
+          <tr><td>Reescrita 1 MB, direct</td><td class="num">2,25</td><td class="num"><strong>1,24</strong></td></tr>
+          <tr><td>Reescrita 1 MB, cached</td><td class="num">1,83</td><td class="num"><strong>1,17</strong></td></tr>
+        </tbody>
+      </table>
+      <p class="note">Teste de escrita repetido com o FAT32 no início do pen drive: 5 rodadas intercaladas por sistema e cenário. Todas as razões da tabela têm IC de 95% sem o 1.</p>
+    </div>
+    <div class="col">
+      <ul>
+        <li>Ao <strong>criar arquivos</strong>, o ext4 continua de 3 a 4,7× à frente: a diferença <strong>vem do sistema de arquivos</strong></li>
+        <li>Na <strong>reescrita com 1 MB</strong>, o FAT32 sobe de 6,5 para <strong>11,8 MiB/s</strong> no início do pen drive; o ext4 fica em ~15 nas duas posições</li>
+        <li>A razão cai para ~1,2, mas o ext4 segue à frente</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>9 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -187,7 +215,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>9 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>10 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -196,8 +224,8 @@
   <div class="content">
     <div class="col">
       <ul>
-        <li><strong>Posição das partições:</strong> o ext4 fica no início do pen drive e o FAT32 2 GiB adiante; o controlador pode tratar regiões de forma diferente</li>
-        <li><strong>Causa da diferença na escrita direta</strong> não identificada: um <code>dd</code> à parte deu vazões próximas</li>
+        <li><strong>Posição das partições:</strong> pesa na reescrita com 1 MB (o controle explica parte da diferença); leituras e acesso aleatório não foram repetidos com as partições trocadas</li>
+        <li><strong>Causa da diferença na reescrita direta</strong> identificada só em parte: um <code>dd</code> à parte deu vazões próximas</li>
         <li><strong>FAT32 com <code>-I</code>:</strong> a escrita que aumenta o arquivo cai no cache (<code>fat_direct_IO</code> recusa O_DIRECT)</li>
       </ul>
     </div>
@@ -209,7 +237,7 @@
       </ul>
     </div>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>10 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>11 / 12</span></div>
 </section>
 
 <section class="slide">
@@ -218,7 +246,7 @@
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
   <div class="cards" style="margin:0 0 30px 0">
     <div class="card"><div class="big">= leituras</div><div class="label">empatam no pen drive e no SSD</div></div>
-    <div class="card accent"><div class="big">1,9 a 4,3×</div><div class="label">vantagem do ext4 na escrita no pen drive, maior ao criar arquivos com cache</div></div>
+    <div class="card accent"><div class="big">1,9 a 4,3×</div><div class="label">vantagem do ext4 na escrita no pen drive; ao criar arquivos ela se mantém com as partições trocadas</div></div>
     <div class="card"><div class="big">1 de 18</div><div class="label">razões significativas no SSD, em cada cenário</div></div>
   </div>
   <ul>
@@ -227,7 +255,7 @@
     <li>O <strong>cache de páginas</strong> esconde boa parte disso, a ponto de tornar sequencial uma escrita aleatória</li>
   </ul>
   </div>
-  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>11 / 11</span></div>
+  <div class="footer"><span>ext4 contra FAT32 com o IOzone</span><span>12 / 12</span></div>
 </section>
 
 </body>
