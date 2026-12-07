@@ -1,9 +1,9 @@
 """Agregação das rodadas e comparação entre os sistemas de arquivos.
 
-Lê as saídas válidas em ``results/<cenário>/raw/<fs>/run-NNN.txt``, calcula a
-média e o desvio padrão de cada combinação (sistema de arquivos, relatório,
-registro) e a razão entre as médias de dois sistemas de arquivos, com intervalo
-de confiança de 95%.
+Lê as saídas válidas em ``results/<bancada>/<cenário>/raw/<fs>/run-NNN.txt``,
+calcula a média e o desvio padrão de cada combinação (sistema de arquivos,
+relatório, registro) e a razão entre as médias de dois sistemas de arquivos,
+com intervalo de confiança de 95%.
 """
 
 from __future__ import annotations

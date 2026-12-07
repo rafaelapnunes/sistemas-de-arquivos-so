@@ -1,14 +1,14 @@
-"""Plano de medição, cenários e perfis dos sistemas de arquivos avaliados.
+"""Plano de medição, cenários, bancadas e perfis dos sistemas de arquivos avaliados.
 
 Este módulo concentra todas as decisões que afetam os números: quais testes do
 IOzone rodam, com que tamanho de arquivo e de registro, se o cache é ignorado,
-se o ``fsync`` entra no tempo e quantas repetições são feitas. Os outros módulos
-só leem estas definições.
+se o ``fsync`` entra no tempo, quantas repetições são feitas e em que disco os
+sistemas de arquivos ficam. Os outros módulos só leem estas definições.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 #: Relatórios que o IOzone gera para cada teste selecionado com ``-i``.
@@ -133,4 +133,51 @@ SCENARIOS: dict[str, Scenario] = {
         "Com cache de páginas e fsync no tempo",
         BenchmarkPlan(direct_io=False, include_flush=True),
     ),
+}
+
+
+@dataclass(frozen=True)
+class Testbed:
+    """Bancada: o disco onde ficam os dois sistemas de arquivos, usado como pasta em ``results/``.
+
+    Os cenários são os mesmos em todas as bancadas; só o tamanho do arquivo de
+    teste muda, para caber no tempo que o disco leva.
+
+    Attributes:
+        name: Identificador curto, usado na pasta ``results/<name>/`` e na linha de comando.
+        label: Descrição para tabelas e gráficos.
+        file_size_kb: Tamanho do arquivo de teste nesta bancada, em KB.
+        loop: Se os sistemas de arquivos ficam em dispositivos loop (imagens) e
+            não direto nas partições de um disco; ``run_benchmark.py`` confere a
+            montagem contra isto antes de cada rodada.
+    """
+
+    name: str
+    label: str
+    file_size_kb: int
+    loop: bool
+
+    def scenario(self, name: str) -> Scenario:
+        """Um cenário de ``SCENARIOS`` com o tamanho de arquivo desta bancada.
+
+        Args:
+            name: Nome do cenário (ex.: ``"direct"``).
+
+        Returns:
+            O cenário, com o plano ajustado e a bancada no rótulo.
+        """
+        base = SCENARIOS[name]
+        plan = replace(base.plan, file_size_kb=self.file_size_kb)
+        return Scenario(base.name, f"{base.label}, {self.label}", plan)
+
+
+#: Bancadas medidas no trabalho; a primeira é a padrão de ``run_benchmark.py``.
+#: ``pendrive`` usa duas partições do mesmo pen drive USB (passado ao WSL pelo
+#: usbipd); ``wsl-loop`` usou imagens loop no disco virtual do WSL, num SSD NVMe.
+#: No pen drive o arquivo é de 64 MB porque a escrita aleatória de 4 KB fica em
+#: torno de 0,3 MB/s; o O_DIRECT dispensa um arquivo maior que a RAM, e no
+#: cenário com cache os dois tamanhos cabem nela.
+TESTBEDS: dict[str, Testbed] = {
+    "pendrive": Testbed("pendrive", "pen drive USB", 64 * 1024, loop=False),
+    "wsl-loop": Testbed("wsl-loop", "imagens loop no disco do WSL", 256 * 1024, loop=True),
 }

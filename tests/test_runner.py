@@ -11,6 +11,7 @@ from iozone_bench.parser import InvalidOutputError
 from iozone_bench.plan import BenchmarkPlan, FileSystemProfile
 from iozone_bench.runner import (
     build_command,
+    check_device,
     interleave,
     meta_path,
     next_run_path,
@@ -119,3 +120,14 @@ def test_invalid_run_is_kept_apart_and_raises(tmp_path, filesystem):
         "run-001.invalid.meta.json",
         "run-001.invalid.txt",
     ]
+
+
+@pytest.mark.parametrize(("source", "loop"), [("/dev/loop0", True), ("/dev/sde1", False)])
+def test_device_matching_the_testbed_is_accepted(source, loop):
+    check_device(source, loop)
+
+
+@pytest.mark.parametrize(("source", "loop"), [("/dev/loop0", False), ("/dev/sde1", True)])
+def test_device_from_another_testbed_is_refused(source, loop):
+    with pytest.raises(RuntimeError):
+        check_device(source, loop)

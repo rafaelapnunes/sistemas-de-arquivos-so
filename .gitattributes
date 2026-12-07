@@ -1,5 +1,5 @@
 # Scripts de shell rodam no WSL e quebram com CRLF.
 *.sh text eol=lf
 # Saídas brutas do IOzone ficam como o IOzone gravou.
-results/*/raw/** text eol=lf
+results/*/*/raw/** text eol=lf
 tests/fixtures/** text eol=lf

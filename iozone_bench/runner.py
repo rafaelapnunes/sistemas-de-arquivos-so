@@ -1,11 +1,11 @@
 """Execução do IOzone e gravação protegida das saídas brutas.
 
-Cada rodada vira um arquivo novo em ``results/<cenário>/raw/<fs>/run-NNN.txt``.
+Cada rodada vira um arquivo novo em ``results/<bancada>/<cenário>/raw/<fs>/run-NNN.txt``.
 Nenhum arquivo existente é sobrescrito, e uma saída só recebe esse nome depois
 de passar por ``validate_output``; se falhar, é guardada como
 ``run-NNN.invalid.txt`` para diagnóstico e fica fora da análise. Ao lado de
 cada saída fica um ``.meta.json`` com o horário, a duração, a linha de comando,
-o kernel e a montagem.
+o kernel, a montagem e o disco.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def next_run_path(raw_dir: Path, fs_name: str) -> Path:
     """Escolhe o próximo nome livre ``run-NNN.txt`` para um sistema de arquivos.
 
     Args:
-        raw_dir: Pasta das saídas brutas (ex.: ``results/direct/raw``).
+        raw_dir: Pasta das saídas brutas (ex.: ``results/pendrive/direct/raw``).
         fs_name: Nome do sistema de arquivos (subpasta).
 
     Returns:
@@ -117,12 +117,29 @@ def resolve_iozone(executable: str | None = None) -> str:
     return candidate
 
 
+def check_device(source: str, loop: bool) -> None:
+    """Confere se a montagem é da bancada pedida (imagem loop ou partição de disco).
+
+    Args:
+        source: Dispositivo montado (ex.: ``/dev/loop0`` ou ``/dev/sde1``).
+        loop: Se a bancada usa dispositivos loop.
+
+    Raises:
+        RuntimeError: Se o dispositivo não for do tipo que a bancada usa; sem
+            isto, uma rodada no disco errado entraria na pasta da bancada.
+    """
+    if source.startswith("/dev/loop") != loop:
+        expected = "um dispositivo loop" if loop else "uma partição de disco, não um loop"
+        raise RuntimeError(f"a montagem vem de {source}, mas a bancada usa {expected}.")
+
+
 def run_once(
     iozone: str,
     plan: BenchmarkPlan,
     filesystem: FileSystemProfile,
     raw_dir: Path,
     require_mount: bool = True,
+    loop: bool | None = None,
 ) -> RunResult:
     """Roda o IOzone uma vez e grava a saída se ela for válida.
 
@@ -133,12 +150,15 @@ def run_once(
         raw_dir: Pasta das saídas brutas.
         require_mount: Exige que ``filesystem.mount_point`` seja um ponto de
             montagem; só os testes desligam esta proteção.
+        loop: Se dado, exige que a montagem venha (``True``) ou não (``False``)
+            de um dispositivo loop; ver ``check_device``.
 
     Returns:
         O caminho da saída gravada e a duração da rodada.
 
     Raises:
-        RuntimeError: Se o sistema de arquivos não estiver montado ou o IOzone falhar.
+        RuntimeError: Se o sistema de arquivos não estiver montado, vier do
+            dispositivo errado para a bancada ou se o IOzone falhar.
         InvalidOutputError: Se a saída não passar na validação; ela é gravada
             como ``run-NNN.invalid.txt``.
     """
@@ -146,6 +166,9 @@ def run_once(
         raise RuntimeError(
             f"{filesystem.mount_point} não está montado; rode 'sudo scripts/filesystems.sh up'."
         )
+    environment = describe(filesystem.mount_point)
+    if loop is not None and environment["mount"] is not None:
+        check_device(environment["mount"]["source"], loop)
     output_path = next_run_path(raw_dir, filesystem.name)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -164,7 +187,7 @@ def run_once(
         "started_at": started_at,
         "elapsed_s": round(elapsed, 1),
         "command": command,
-        **describe(filesystem.mount_point),
+        **environment,
     }
     try:
         validate_output(completed.stdout, plan)

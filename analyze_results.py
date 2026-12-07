@@ -1,11 +1,12 @@
-"""Agrega as rodadas gravadas e gera as tabelas e os gráficos de cada cenário.
+"""Agrega as rodadas gravadas e gera as tabelas e os gráficos de cada bancada e cenário.
 
 Exemplo::
 
     python analyze_results.py
 
-Para cada cenário com rodadas em ``results/<cenário>/raw/<fs>/run-NNN.txt``,
-valida as rodadas contra o plano do cenário e grava em ``results/<cenário>/``:
+Para cada bancada e cenário com rodadas em
+``results/<bancada>/<cenário>/raw/<fs>/run-NNN.txt``, valida as rodadas contra o
+plano do cenário naquela bancada e grava em ``results/<bancada>/<cenário>/``:
 ``summary.csv``, ``comparison.csv`` (ext4 dividido por FAT32, com intervalo de
 confiança, quando os dois existem), ``figures/teste-<n>.png`` e
 ``figures/razao.png``.
@@ -25,7 +26,7 @@ from iozone_bench.analysis import (
     write_summary_csv,
 )
 from iozone_bench.parser import InvalidOutputError
-from iozone_bench.plan import FILESYSTEMS, SCENARIOS, Scenario
+from iozone_bench.plan import FILESYSTEMS, SCENARIOS, TESTBEDS, Scenario
 from iozone_bench.plots import plot_ratio, plot_test
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -45,17 +46,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--results-dir",
         type=Path,
         default=RESULTS_DIR,
-        help="pasta com uma subpasta por cenário (padrão: results)",
+        help="pasta com uma subpasta por bancada (padrão: results)",
     )
     return parser.parse_args(argv)
 
 
-def analyze_scenario(scenario: Scenario, scenario_dir: Path) -> bool:
-    """Gera as tabelas e os gráficos de um cenário.
+def analyze_scenario(scenario: Scenario, scenario_dir: Path, tag: str) -> bool:
+    """Gera as tabelas e os gráficos de um cenário numa bancada.
 
     Args:
-        scenario: Cenário analisado.
+        scenario: Cenário analisado, com o plano da bancada.
         scenario_dir: Pasta do cenário, com ``raw/`` dentro.
+        tag: Prefixo das mensagens (ex.: ``"pendrive/direct"``).
 
     Returns:
         ``True`` se havia rodadas para analisar, ``False`` se a pasta estava vazia.
@@ -71,7 +73,7 @@ def analyze_scenario(scenario: Scenario, scenario_dir: Path) -> bool:
     summaries = summarize(runs)
     write_summary_csv(summaries, scenario_dir / "summary.csv")
     counts = ", ".join(f"{fs}: {len(r)} rodadas" for fs, r in runs.items())
-    print(f"[{scenario.name}] resumo: {scenario_dir / 'summary.csv'} ({counts})")
+    print(f"[{tag}] resumo: {scenario_dir / 'summary.csv'} ({counts})")
 
     figures = scenario_dir / "figures"
     figures.mkdir(exist_ok=True)
@@ -91,33 +93,36 @@ def analyze_scenario(scenario: Scenario, scenario_dir: Path) -> bool:
         )
         differs = sum(c.differs for c in comparisons)
         print(
-            f"[{scenario.name}] comparação: {scenario_dir / 'comparison.csv'} "
+            f"[{tag}] comparação: {scenario_dir / 'comparison.csv'} "
             f"({numerator} / {denominator}; {differs} de {len(comparisons)} com IC de 95% sem o 1)"
         )
-    print(f"[{scenario.name}] figuras: {figures}")
+    print(f"[{tag}] figuras: {figures}")
     return True
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Analisa todos os cenários que têm rodadas gravadas.
+    """Analisa todos os pares (bancada, cenário) que têm rodadas gravadas.
 
     Args:
         argv: Argumentos da linha de comando; ``None`` usa ``sys.argv``.
 
     Returns:
-        Código de saída: 0 em caso de sucesso, 1 se nenhum cenário tiver rodadas
+        Código de saída: 0 em caso de sucesso, 1 se nenhum par tiver rodadas
         ou alguma rodada for inválida.
     """
     results_dir = parse_args(argv).results_dir
     analyzed = 0
-    for scenario in SCENARIOS.values():
-        try:
-            analyzed += analyze_scenario(scenario, results_dir / scenario.name)
-        except InvalidOutputError as error:
-            print(f"Erro em {scenario.name}: {error}", file=sys.stderr)
-            return 1
+    for testbed in TESTBEDS.values():
+        for name in SCENARIOS:
+            scenario = testbed.scenario(name)
+            tag = f"{testbed.name}/{name}"
+            try:
+                analyzed += analyze_scenario(scenario, results_dir / testbed.name / name, tag)
+            except InvalidOutputError as error:
+                print(f"Erro em {tag}: {error}", file=sys.stderr)
+                return 1
     if not analyzed:
-        print(f"Erro: nenhuma rodada em {results_dir}/<cenário>/raw/.", file=sys.stderr)
+        print(f"Erro: nenhuma rodada em {results_dir}/<bancada>/<cenário>/raw/.", file=sys.stderr)
         return 1
     return 0
 
