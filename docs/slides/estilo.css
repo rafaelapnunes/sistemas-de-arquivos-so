@@ -1,0 +1,67 @@
+/* Estilo comum dos slides (16:9), impressos em PDF por scripts/build_pdf.py. */
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Segoe UI", "Calibri", sans-serif; color: #1a1a1a; -webkit-print-color-adjust: exact;
+       print-color-adjust: exact; }
+
+.slide { width: 1280px; height: 720px; padding: 48px 64px 56px 64px; position: relative; overflow: hidden;
+         break-after: page; background: white; display: flex; flex-direction: column; }
+.slide:last-child { break-after: auto; }
+.slide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: #2B6CB0; }
+
+h1 { font-size: 52px; line-height: 1.1; margin: 0; }
+h2 { font-size: 34px; color: #1A365D; margin: 0 0 6px 0; line-height: 1.15; }
+.kicker { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #2B6CB0;
+          margin-bottom: 4px; }
+.lead { font-size: 19px; color: #444; margin: 0 0 18px 0; }
+
+.content { flex: 1; display: flex; gap: 36px; min-height: 0; }
+.col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.col.wide { flex: 1.45; }
+.col.fig { flex: 2; }
+.col.center { align-items: center; }
+.content.stack { flex-direction: column; gap: 14px; }
+.content.stack .figure img { max-height: 400px; }
+ul.two-cols { columns: 2; column-gap: 40px; }
+ul.two-cols li { font-size: 20px; break-inside: avoid; margin-bottom: 8px; }
+
+ul { margin: 0; padding-left: 22px; }
+li { font-size: 22px; line-height: 1.38; margin-bottom: 12px; }
+li li { font-size: 17px; margin-bottom: 4px; color: #333; }
+p { font-size: 22px; line-height: 1.4; margin: 0 0 12px 0; }
+strong { color: #1A365D; }
+code { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 0.88em; background: #eef2f7;
+       padding: 1px 5px; border-radius: 4px; }
+
+img { max-width: 100%; display: block; margin: 0 auto; }
+.figure img { width: 100%; max-height: 520px; object-fit: contain; }
+.caption { font-size: 13px; color: #666; text-align: center; margin-top: 6px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 19px; }
+th { background: #1A365D; color: white; text-align: left; padding: 10px 14px; font-weight: 600; }
+td { padding: 10px 14px; border-bottom: 1px solid #d5dbe3; }
+tbody tr:nth-child(even) td { background: #f6f8fb; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.cards.two { grid-template-columns: repeat(2, 1fr); }
+.card { background: #f3f7fc; border-left: 5px solid #2B6CB0; border-radius: 8px; padding: 14px 18px; }
+.cards.roomy { gap: 24px; }
+.cards.roomy .card { padding: 22px 26px; }
+.cards.roomy .label { font-size: 19px; margin-top: 8px; }
+.card.accent { border-left-color: #f47230; background: #fff5ef; }
+.card .big { font-size: 34px; font-weight: 700; color: #1A365D; line-height: 1.1; }
+.card.accent .big { color: #c4561b; }
+.card .label { font-size: 18px; color: #444; margin-top: 4px; line-height: 1.3; }
+
+.note { font-size: 16px; color: #555; margin-top: 10px; }
+.footer { position: absolute; left: 64px; right: 64px; bottom: 18px; display: flex; justify-content: space-between;
+          font-size: 13px; color: #888; }
+
+.title-slide { background: #1A365D; color: white; justify-content: center; }
+.title-slide::before { background: #f47230; }
+.title-slide h1 { color: white; }
+.title-slide .sub { font-size: 24px; color: #dbe7f5; margin-top: 18px; }
+.title-slide .meta { font-size: 18px; color: #b8cbe3; margin-top: 48px; line-height: 1.6; }
+.title-slide .footer { color: #8fa9cc; }
