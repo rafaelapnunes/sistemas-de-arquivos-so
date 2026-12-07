@@ -1,0 +1,61 @@
+	Iozone: Performance Test of File I/O
+	        Version $Revision: 3.511 $
+		Compiled for 64 bit mode.
+		Build: linux-AMD64 
+
+	Contributors:William Norcott, Don Capps, Isom Crawford, Kirby Collins
+	             Al Slater, Scott Rhine, Mike Wisner, Ken Goss
+	             Steve Landherr, Brad Smith, Mark Kelly, Dr. Alain CYR,
+	             Randy Dunlap, Mark Montague, Dan Million, Gavin Brebner,
+	             Jean-Marc Zucconi, Jeff Blomberg, Benny Halevy, Dave Boone,
+	             Erik Habbinga, Kris Strecker, Walter Wong, Joshua Root,
+	             Fabrice Bacchella, Zhenghua Xue, Qin Li, Darren Sawyer,
+	             Vangel Bojaxhi, Ben England, Vikentsi Lapa,
+	             Alexey Skidanov, Sudhir Kumar.
+
+	Run began: Sun Dec  6 21:46:03 2026
+
+	File size set to 65536 kB
+	Record Size 4 kB
+	Record Size 64 kB
+	Record Size 1024 kB
+	Include fsync in write timing
+	Excel chart generation enabled
+	Command line used: iozone -i 0 -i 1 -i 2 -s 65536k -r 4k -r 64k -r 1024k -e -R -f /mnt/iozone/ext4/iozone.tmp
+	Output is in kBytes/sec
+	Time Resolution = 0.000001 seconds.
+	Processor cache size set to 1024 kBytes.
+	Processor cache line size set to 32 bytes.
+	File stride size set to 17 * record size.
+                                                                    random    random      bkwd     record     stride                                        
+              kB  reclen    write    rewrite      read    reread      read     write      read    rewrite       read    fwrite  frewrite     fread   freread
+           65536       4      6483     15744   4769055   6965140   5535553     15971                                                                
+           65536      64     15768     15664   4324100  11122893  11660805     15716                                                                
+           65536    1024     15691     15670   5250791   8944702   9457088     15638                                                                
+
+iozone test complete.
+Excel output is below:
+
+"Writer report"
+        "4"  "64"  "1024"
+"65536"   6483  15768  15691 
+
+"Re-writer report"
+        "4"  "64"  "1024"
+"65536"   15744  15664  15670 
+
+"Reader report"
+        "4"  "64"  "1024"
+"65536"   4769055  4324100  5250791 
+
+"Re-Reader report"
+        "4"  "64"  "1024"
+"65536"   6965140  11122893  8944702 
+
+"Random read report"
+        "4"  "64"  "1024"
+"65536"   5535553  11660805  9457088 
+
+"Random write report"
+        "4"  "64"  "1024"
+"65536"   15971  15716  15638 

@@ -1,0 +1,61 @@
+	Iozone: Performance Test of File I/O
+	        Version $Revision: 3.511 $
+		Compiled for 64 bit mode.
+		Build: linux-AMD64 
+
+	Contributors:William Norcott, Don Capps, Isom Crawford, Kirby Collins
+	             Al Slater, Scott Rhine, Mike Wisner, Ken Goss
+	             Steve Landherr, Brad Smith, Mark Kelly, Dr. Alain CYR,
+	             Randy Dunlap, Mark Montague, Dan Million, Gavin Brebner,
+	             Jean-Marc Zucconi, Jeff Blomberg, Benny Halevy, Dave Boone,
+	             Erik Habbinga, Kris Strecker, Walter Wong, Joshua Root,
+	             Fabrice Bacchella, Zhenghua Xue, Qin Li, Darren Sawyer,
+	             Vangel Bojaxhi, Ben England, Vikentsi Lapa,
+	             Alexey Skidanov, Sudhir Kumar.
+
+	Run began: Sun Dec  6 17:06:38 2026
+
+	File size set to 65536 kB
+	Record Size 4 kB
+	Record Size 64 kB
+	Record Size 1024 kB
+	O_DIRECT feature enabled
+	Excel chart generation enabled
+	Command line used: iozone -i 0 -i 1 -i 2 -s 65536k -r 4k -r 64k -r 1024k -I -R -f /mnt/iozone/ext4/iozone.tmp
+	Output is in kBytes/sec
+	Time Resolution = 0.000001 seconds.
+	Processor cache size set to 1024 kBytes.
+	Processor cache line size set to 32 bytes.
+	File stride size set to 17 * record size.
+                                                                    random    random      bkwd     record     stride                                        
+              kB  reclen    write    rewrite      read    reread      read     write      read    rewrite       read    fwrite  frewrite     fread   freread
+           65536       4      1422      1822      3761      3745      3725       174                                                                
+           65536      64      7746     12272     14537     14626     14975       113                                                                
+           65536    1024      8871     14598     16060     16025     17887      2138                                                                
+
+iozone test complete.
+Excel output is below:
+
+"Writer report"
+        "4"  "64"  "1024"
+"65536"   1422  7746  8871 
+
+"Re-writer report"
+        "4"  "64"  "1024"
+"65536"   1822  12272  14598 
+
+"Reader report"
+        "4"  "64"  "1024"
+"65536"   3761  14537  16060 
+
+"Re-Reader report"
+        "4"  "64"  "1024"
+"65536"   3745  14626  16025 
+
+"Random read report"
+        "4"  "64"  "1024"
+"65536"   3725  14975  17887 
+
+"Random write report"
+        "4"  "64"  "1024"
+"65536"   174  113  2138 

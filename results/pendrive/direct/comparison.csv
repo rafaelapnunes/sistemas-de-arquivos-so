@@ -1,0 +1,19 @@
+operacao,registro_kb,razao,ic95_inf,ic95_sup,difere
+Escrita,4,1.08,0.98,1.18,não
+Escrita,64,1.91,1.18,3.08,sim
+Escrita,1024,2.00,1.39,2.88,sim
+Reescrita,4,1.03,0.95,1.11,não
+Reescrita,64,1.85,1.73,1.98,sim
+Reescrita,1024,2.25,2.14,2.37,sim
+Leitura,4,0.99,0.98,1.01,não
+Leitura,64,0.98,0.88,1.10,não
+Leitura,1024,0.94,0.89,0.99,sim
+Releitura,4,1.00,0.98,1.02,não
+Releitura,64,0.99,0.88,1.10,não
+Releitura,1024,0.96,0.89,1.03,não
+Leitura aleatória,4,1.00,0.98,1.03,não
+Leitura aleatória,64,0.98,0.89,1.09,não
+Leitura aleatória,1024,1.01,0.96,1.05,não
+Escrita aleatória,4,0.61,0.54,0.68,sim
+Escrita aleatória,64,0.79,0.75,0.82,sim
+Escrita aleatória,1024,1.14,1.07,1.22,sim
