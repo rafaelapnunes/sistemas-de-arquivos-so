@@ -80,7 +80,7 @@ O código da Parte 2 está pronto e testado: 80 testes passam (`pytest`, cerca d
 
 ### Pen drive
 
-No cenário [`direct`](results/pendrive/direct/), as leituras empatam e quem limita é o USB 2.0: de 15 a 18 MiB/s com 64 KB e 1 MB e 3,7 MiB/s com 4 KB nos dois sistemas (a única razão fora do 1 é a leitura com 1 MB, 0,94, de 0,89 a 0,99, a favor do FAT32). Na escrita sequencial com 64 KB e 1 MB o ext4 é cerca de duas vezes mais rápido: escrita de 7,0 e 9,7 MiB/s contra 3,7 e 4,8 MiB/s (razões 1,91 e 2,00) e reescrita de 12,3 e 14,5 MiB/s contra 6,6 e 6,5 MiB/s (razões 1,85, de 1,73 a 1,98, e 2,25, de 2,14 a 2,37); com 4 KB os dois empatam. A escrita aleatória é a operação mais lenta do pen drive, e com 64 KB é mais lenta que com 4 KB nos dois sistemas (0,11 e 0,14 MiB/s contra 0,17 e 0,28 MiB/s), o que mostra o custo de cada escrita fora de ordem para o controlador da flash. Nela o FAT32 vence com registros pequenos (razões 0,61 com 4 KB e 0,79 com 64 KB) e o ext4 com 1 MB (1,14; 2,0 contra 1,7 MiB/s).
+No cenário [`direct`](results/pendrive/direct/), as leituras empatam e quem limita é o próprio pen drive (bem abaixo do que o USB 2.0 permite): de 15 a 18 MiB/s com 64 KB e 1 MB e 3,7 MiB/s com 4 KB nos dois sistemas (a única razão fora do 1 é a leitura com 1 MB, 0,94, de 0,89 a 0,99, a favor do FAT32). Na escrita sequencial com 64 KB e 1 MB o ext4 é cerca de duas vezes mais rápido: escrita de 7,0 e 9,7 MiB/s contra 3,7 e 4,8 MiB/s (razões 1,91 e 2,00) e reescrita de 12,3 e 14,5 MiB/s contra 6,6 e 6,5 MiB/s (razões 1,85, de 1,73 a 1,98, e 2,25, de 2,14 a 2,37); com 4 KB os dois empatam. A escrita aleatória é a operação mais lenta do pen drive, e com 64 KB é mais lenta que com 4 KB nos dois sistemas (0,11 e 0,14 MiB/s contra 0,17 e 0,28 MiB/s), o que mostra o custo de cada escrita fora de ordem para o controlador da flash. Nela o FAT32 vence com registros pequenos (razões 0,61 com 4 KB e 0,79 com 64 KB) e o ext4 com 1 MB (1,14; 2,0 contra 1,7 MiB/s).
 
 No cenário [`cached`](results/pendrive/cached/), a escrita de um arquivo novo, contada até o `fsync`, é onde a diferença é maior: 15,1 MiB/s no ext4 com 64 KB e 1 MB contra 3,5 e 5,2 MiB/s no FAT32 (razões 4,33, de 3,39 a 5,53, e 2,90, de 2,64 a 3,18), e 6,0 contra 3,2 MiB/s com 4 KB (1,86). Na reescrita, sem alocação, a vantagem do ext4 cai para 1,44 a 1,83 (com 4 KB não é significativa), e na escrita aleatória para cerca de 1,1: as duas ficam perto da escrita sequencial (de 12,7 a 15,2 MiB/s) porque o cache junta as páginas sujas e o `fsync` as grava em ordem. As leituras vêm do cache de páginas (de 4,2 a 10,9 GiB/s) e as diferenças nelas, embora significativas, falam do caminho do kernel na memória, não do pen drive.
 
@@ -92,7 +92,7 @@ No cenário [`direct`](results/wsl-loop/direct/), o tamanho do registro pesa mui
 
 No cenário [`cached`](results/wsl-loop/cached/), a única diferença com intervalo sem o 1 é a escrita de um arquivo novo com 4 KB: 108 MiB/s no ext4 contra 67 MiB/s no FAT32, razão 1,60 (1,06 a 2,42); com 1 MB a razão é 1,36 (0,96 a 1,92). Na reescrita, sobre blocos já alocados, os dois empatam (razões de 0,88 a 1,01). As leituras (sequenciais e aleatórias) vêm do cache de páginas, com médias entre 2,4 e 6 GiB/s, variação alta e nenhuma diferença significativa entre os sistemas.
 
-Em desenvolvimento: o texto e a apresentação sobre o GFS (Parte 1) e a análise escrita dos resultados da Parte 2.
+A análise escrita dos resultados está em [docs/ANALISE_PARTE2.md](docs/ANALISE_PARTE2.md). Em desenvolvimento: o texto e a apresentação sobre o GFS (Parte 1).
 
 ## Tecnologias
 
@@ -182,6 +182,7 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 ## Documentação
 
 - [Enunciado do trabalho](docs/ENUNCIADO.md)
+- [Análise dos resultados da Parte 2](docs/ANALISE_PARTE2.md)
 - [IOzone: site oficial e documentação](https://www.iozone.org/)
 - [The Google File System (Ghemawat, Gobioff e Leung, SOSP 2003)](https://research.google/pubs/the-google-file-system/)
 
