@@ -141,7 +141,8 @@ class Testbed:
     """Bancada: o disco onde ficam os dois sistemas de arquivos, usado como pasta em ``results/``.
 
     Os cenários são os mesmos em todas as bancadas; só o tamanho do arquivo de
-    teste muda, para caber no tempo que o disco leva.
+    teste muda, para caber no tempo que o disco leva, e uma bancada de controle
+    pode rodar só parte dos testes.
 
     Attributes:
         name: Identificador curto, usado na pasta ``results/<name>/`` e na linha de comando.
@@ -150,12 +151,15 @@ class Testbed:
         loop: Se os sistemas de arquivos ficam em dispositivos loop (imagens) e
             não direto nas partições de um disco; ``run_benchmark.py`` confere a
             montagem contra isto antes de cada rodada.
+        tests: Se dado, substitui os testes do IOzone dos cenários (ex.: ``(0,)``
+            para medir só escrita e reescrita).
     """
 
     name: str
     label: str
     file_size_kb: int
     loop: bool
+    tests: tuple[int, ...] | None = None
 
     def scenario(self, name: str) -> Scenario:
         """Um cenário de ``SCENARIOS`` com o tamanho de arquivo desta bancada.
@@ -168,16 +172,24 @@ class Testbed:
         """
         base = SCENARIOS[name]
         plan = replace(base.plan, file_size_kb=self.file_size_kb)
+        if self.tests is not None:
+            plan = replace(plan, tests=self.tests)
         return Scenario(base.name, f"{base.label}, {self.label}", plan)
 
 
 #: Bancadas medidas no trabalho; a primeira é a padrão de ``run_benchmark.py``.
 #: ``pendrive`` usa duas partições do mesmo pen drive USB (passado ao WSL pelo
-#: usbipd); ``wsl-loop`` usou imagens loop no disco virtual do WSL, num SSD NVMe.
+#: usbipd), com o ext4 na partição 1 e o FAT32 na 2; ``pendrive-invertido`` é o
+#: controle da posição, com a ordem trocada e só o teste de escrita, onde as
+#: diferenças apareceram; ``wsl-loop`` usou imagens loop no disco virtual do WSL,
+#: num SSD NVMe.
 #: No pen drive o arquivo é de 64 MB porque a escrita aleatória de 4 KB fica em
 #: torno de 0,3 MB/s; o O_DIRECT dispensa um arquivo maior que a RAM, e no
 #: cenário com cache os dois tamanhos cabem nela.
 TESTBEDS: dict[str, Testbed] = {
     "pendrive": Testbed("pendrive", "pen drive USB", 64 * 1024, loop=False),
+    "pendrive-invertido": Testbed(
+        "pendrive-invertido", "pen drive USB, FAT32 na partição 1", 64 * 1024, loop=False, tests=(0,)
+    ),
     "wsl-loop": Testbed("wsl-loop", "imagens loop no disco do WSL", 256 * 1024, loop=True),
 }

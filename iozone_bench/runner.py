@@ -164,7 +164,8 @@ def run_once(
     """
     if require_mount and not os.path.ismount(filesystem.mount_point):
         raise RuntimeError(
-            f"{filesystem.mount_point} não está montado; rode 'sudo scripts/filesystems.sh up'."
+            f"{filesystem.mount_point} não está montado; rode 'sudo scripts/filesystems.sh "
+            "up pendrive /dev/sdX' (ou 'mount pendrive /dev/sdX', ou 'up loop')."
         )
     environment = describe(filesystem.mount_point)
     if loop is not None and environment["mount"] is not None:

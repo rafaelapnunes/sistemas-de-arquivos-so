@@ -1,6 +1,6 @@
 """Roda o IOzone nos sistemas de arquivos pedidos e grava as saídas brutas.
 
-Exemplo (dentro do WSL, com os sistemas montados por ``scripts/filesystems.sh up``)::
+Exemplo (dentro do WSL, com os sistemas montados por ``scripts/filesystems.sh up pendrive``)::
 
     python run_benchmark.py ext4 fat32
     python run_benchmark.py ext4 fat32 --scenario cached --repetitions 2

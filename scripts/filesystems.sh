@@ -5,14 +5,16 @@
 #
 # Bancadas:
 #   pendrive  duas partições de 2 GiB num pen drive USB passado ao WSL pelo
-#             usbipd; APAGA o pen drive inteiro a cada 'up'. 'mount' só remonta
-#             as partições já formatadas (ex.: depois que o WSL desliga e o
-#             pen drive volta ao Windows), sem apagar nada.
+#             usbipd; APAGA o pen drive inteiro a cada 'up'. Por padrão o ext4
+#             fica na partição 1 e o FAT32 na 2; '--fat32-primeiro' inverte a
+#             ordem (bancada pendrive-invertido). 'mount' só remonta as partições
+#             já formatadas (ex.: depois que o WSL desliga e o pen drive volta
+#             ao Windows), sem apagar nada.
 #   loop      duas imagens de 2 GiB no disco virtual do WSL, montadas como
 #             dispositivos loop com O_DIRECT (bancada wsl-loop).
 #
 # Uso (dentro do WSL):
-#   sudo scripts/filesystems.sh up pendrive /dev/sdX [--yes]
+#   sudo scripts/filesystems.sh up pendrive /dev/sdX [--yes] [--fat32-primeiro]
 #   sudo scripts/filesystems.sh mount pendrive /dev/sdX
 #   sudo scripts/filesystems.sh up loop
 #   sudo scripts/filesystems.sh down
@@ -101,24 +103,35 @@ check_usb_disk() {
     check_unmounted
 }
 
-# Remonta as partições já formatadas, sem apagar nada.
+# Remonta as partições já formatadas, sem apagar nada; cada uma vai para o ponto
+# de montagem do sistema que ela contém, em qualquer ordem.
 mount_pendrive() {
-    local disk="${1:-}" number=1
+    local disk="${1:-}"
     check_usb_disk "${disk}"
-    for fs in "${FILESYSTEMS[@]}"; do
-        local device expected="${fs/fat32/vfat}"
+    for number in 1 2; do
+        local device fstype
         device="/dev/$(partition "$(basename "${disk}")" "${number}")"
         [ -b "${device}" ] || fail "${device} não existe; rode 'up pendrive' para criar as partições."
-        [ "$(lsblk --noheadings --output FSTYPE "${device}")" = "${expected}" ] \
-            || fail "${device} não é ${expected}; rode 'up pendrive' para recriar as partições."
-        mount_fs "${fs}" "${device}"
-        number=$((number + 1))
+        fstype="$(lsblk --noheadings --output FSTYPE "${device}")"
+        case "${fstype}" in
+            ext4) mount_fs ext4 "${device}" ;;
+            vfat) mount_fs fat32 "${device}" ;;
+            *) fail "${device} não é ext4 nem FAT32; rode 'up pendrive' para recriar as partições." ;;
+        esac
     done
     show_mounts
 }
 
 up_pendrive() {
-    local disk="${1:-}" confirm="${2:-}"
+    local disk="${1:-}" confirm="" order=("${FILESYSTEMS[@]}")
+    shift || true
+    for option in "$@"; do
+        case "${option}" in
+            --yes) confirm="--yes" ;;
+            --fat32-primeiro) order=(fat32 ext4) ;;
+            *) fail "opção desconhecida: ${option}" ;;
+        esac
+    done
     check_usb_disk "${disk}"
 
     lsblk --output NAME,TRAN,SIZE,MODEL,LABEL,FSTYPE "${disk}"
@@ -128,17 +141,22 @@ up_pendrive() {
     fi
 
     # Duas partições de 2 GiB alinhadas a 4 MiB (blocos de apagamento da flash):
-    # a 1 em 4 MiB e a 2 logo depois, também múltipla de 4 MiB.
+    # a 1 em 4 MiB e a 2 logo depois, também múltipla de 4 MiB. Tipo 83 (Linux)
+    # para o ext4 e c (FAT32 LBA) para o FAT32.
+    local types=()
+    for fs in "${order[@]}"; do
+        if [ "${fs}" = ext4 ]; then types+=(83); else types+=(c); fi
+    done
     wipefs --all --quiet "${disk}"
     sfdisk --quiet --wipe always --wipe-partitions always "${disk}" << EOF
 label: dos
-start=4MiB, size=${SIZE}iB, type=83
-size=${SIZE}iB, type=c
+start=4MiB, size=${SIZE}iB, type=${types[0]}
+size=${SIZE}iB, type=${types[1]}
 EOF
     partprobe "${disk}" 2> /dev/null || blockdev --rereadpt "${disk}"
     udevadm settle 2> /dev/null || true
     local number=1
-    for fs in "${FILESYSTEMS[@]}"; do
+    for fs in "${order[@]}"; do
         local device="/dev/$(partition "$(basename "${disk}")" "${number}")"
         for _ in $(seq 50); do [ -b "${device}" ] && break; sleep 0.2; done
         [ -b "${device}" ] || fail "${device} não apareceu depois do particionamento."
@@ -164,9 +182,9 @@ down() {
 
 [ "$(id -u)" -eq 0 ] || fail "rode com sudo."
 case "${1:-} ${2:-}" in
-    "up pendrive") up_pendrive "${3:-}" "${4:-}" ;;
+    "up pendrive") shift 2; up_pendrive "$@" ;;
     "mount pendrive") mount_pendrive "${3:-}" ;;
     "up loop") up_loop ;;
     "down "*) down ;;
-    *) fail "uso: sudo $0 up pendrive /dev/sdX [--yes] | mount pendrive /dev/sdX | up loop | down" ;;
+    *) fail "uso: sudo $0 up pendrive /dev/sdX [--yes] [--fat32-primeiro] | mount pendrive /dev/sdX | up loop | down" ;;
 esac

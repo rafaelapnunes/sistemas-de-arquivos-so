@@ -72,3 +72,11 @@ def test_testbed_changes_only_the_file_size_of_a_scenario(name):
 def test_testbed_scenario_label_names_the_testbed():
     scenario = TESTBEDS["pendrive"].scenario("direct")
     assert scenario.name == "direct" and scenario.label.endswith(", pen drive USB")
+
+
+def test_inverted_testbed_only_runs_the_write_test_on_partitions():
+    testbed = TESTBEDS["pendrive-invertido"]
+    plan = testbed.scenario("cached").plan
+    assert (plan.tests, plan.reports, plan.file_size_kb, testbed.loop) == (
+        (0,), ("Writer report", "Re-writer report"), 64 * 1024, False
+    )
