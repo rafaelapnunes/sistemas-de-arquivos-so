@@ -206,6 +206,6 @@ Para devolver o pen drive ao uso normal: `sudo scripts/filesystems.sh down` no W
 
 ## Autora
 
-| Nome |
-| --- |
-| Rafaela Pacheco Nunes |
+| Nome | E-mail |
+| --- | --- |
+| Rafaela Pacheco Nunes | [rafaelanunes.aluno@unipampa.edu.br](mailto:rafaelanunes.aluno@unipampa.edu.br) |
